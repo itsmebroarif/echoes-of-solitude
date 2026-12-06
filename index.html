@@ -1,0 +1,2264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e2229" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ECHOES OF SOLITUDE — Arif & Arum</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --gb-shell: #c8c4b8;
+      --gb-shell-dark: #9e9a8e;
+      --gb-bezel: #363945;
+      --gb-screen-bg: #111612;
+      --gb-green-light: #9bbc0f;
+      --gb-green-mid: #8bac0f;
+      --gb-green-dark: #306230;
+      --gb-green-darkest: #0f380f;
+      --btn-a-b: #8f1d44;
+      --btn-a-b-shadow: #590d27;
+      --dpad-bg: #262930;
+      --accent-crimson: #c92a2a;
+      --accent-amber: #f59f00;
+      --accent-teal: #20c997;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #252932 0%, #121418 100%);
+      font-family: 'VT323', monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Handheld GameBoy Shell */
+    #handheld-chassis {
+      width: 100%;
+      max-width: 440px;
+      height: 100dvh;
+      max-height: 860px;
+      background: linear-gradient(145deg, #d6d2c6 0%, var(--gb-shell) 60%, #b5b0a2 100%);
+      border-radius: 18px 18px 54px 18px;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.75),
+        inset 0 3px 6px rgba(255, 255, 255, 0.7),
+        inset -4px -6px 12px rgba(0, 0, 0, 0.25);
+      padding: 14px 16px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      border: 2px solid #8a867a;
+    }
+
+    @media (max-width: 460px) {
+      #handheld-chassis {
+        max-width: 100%;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+        border: none;
+        padding: 10px 12px 14px 12px;
+      }
+    }
+
+    /* Top Decorative Groove */
+    .shell-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px 6px 6px;
+      border-bottom: 2px solid rgba(0,0,0,0.12);
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      color: #525560;
+      letter-spacing: 0.5px;
+    }
+
+    .power-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .led-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ff2a2a;
+      box-shadow: 0 0 8px #ff2a2a;
+      transition: background 0.4s, box-shadow 0.4s;
+    }
+
+    .led-dot.darkness-high {
+      background: #9d4edd;
+      box-shadow: 0 0 12px #9d4edd;
+      animation: pulseLed 0.8s infinite alternate;
+    }
+
+    @keyframes pulseLed {
+      from { opacity: 0.3; }
+      to { opacity: 1; }
+    }
+
+    /* Screen Bezel */
+    #screen-bezel {
+      background: var(--gb-bezel);
+      border-radius: 12px 12px 34px 12px;
+      padding: 12px 14px 16px 14px;
+      box-shadow: inset 0 3px 10px rgba(0,0,0,0.65);
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      margin-top: 6px;
+      position: relative;
+    }
+
+    .bezel-top-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7px;
+      color: #9ba1b0;
+    }
+
+    .bezel-stripes {
+      flex: 1;
+      height: 4px;
+      margin: 0 8px;
+      border-top: 1px solid #8f1d44;
+      border-bottom: 1px solid #2b4c7e;
+    }
+
+    /* LCD Viewport */
+    #lcd-screen {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 240px;
+      background: #0d1117;
+      border: 3px solid #1a1d24;
+      border-radius: 4px;
+      overflow: hidden;
+      box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.85);
+    }
+
+    #three-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Scanline & Creepy Vignette Overlays */
+    .scanlines {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 0, 0, 0.22) 50%
+      );
+      background-size: 100% 4px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    #darkness-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+      box-shadow: inset 0 0 0px rgba(0, 0, 0, 0);
+      transition: box-shadow 0.6s ease, background 0.6s ease;
+    }
+
+    #glitch-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 7;
+      opacity: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(255, 0, 60, 0.14) 0px,
+        rgba(0, 255, 200, 0.14) 2px,
+        transparent 4px
+      );
+      mix-blend-mode: screen;
+    }
+
+    .glitch-active {
+      animation: screenGlitch 0.25s steps(2) infinite;
+      opacity: 1 !important;
+    }
+
+    @keyframes screenGlitch {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-3px, 2px); }
+      50% { transform: translate(3px, -2px); }
+      75% { transform: translate(-2px, -1px); }
+      100% { transform: translate(0, 0); }
+    }
+
+    /* HUD Bar inside Screen */
+    #game-hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      background: rgba(12, 15, 20, 0.86);
+      border-bottom: 2px solid #3b4252;
+      padding: 5px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: #eceff4;
+      font-size: 14px;
+    }
+
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge-char {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      padding: 3px 6px;
+      border-radius: 3px;
+      background: #2e3440;
+      border: 1px solid #88c0d0;
+      color: #88c0d0;
+    }
+
+    .badge-char.arum {
+      border-color: #f783ac;
+      color: #f783ac;
+    }
+
+    .badge-dim {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7px;
+      padding: 3px 5px;
+      border-radius: 3px;
+      background: #1f242d;
+      color: #a3be8c;
+    }
+
+    .badge-dim.void {
+      background: #2b0918;
+      color: #ff6b6b;
+      border: 1px solid #c92a2a;
+    }
+
+    .stat-bars {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .stat-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #d8dee9;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 5px;
+      background: #2e3440;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      transition: width 0.35s ease, background-color 0.35s ease;
+    }
+
+    /* Interaction Prompt Bubble */
+    #interact-prompt {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      background: rgba(15, 20, 28, 0.92);
+      border: 2px solid #ffd43b;
+      color: #ffd43b;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      white-space: nowrap;
+      display: none;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+      animation: floatPrompt 1s ease-in-out infinite alternate;
+    }
+
+    @keyframes floatPrompt {
+      from { transform: translate(-50%, 0px); }
+      to { transform: translate(-50%, -3px); }
+    }
+
+    /* Floating Notification Toast */
+    #toast-msg {
+      position: absolute;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 18;
+      background: rgba(20, 24, 34, 0.95);
+      border: 1px solid #88c0d0;
+      color: #eceff4;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 14px;
+      text-align: center;
+      max-width: 88%;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    /* RPG Dialogue Box (OMORI / Pokemon style) */
+    #dialogue-box {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
+      z-index: 20;
+      background: rgba(10, 12, 18, 0.95);
+      border: 3px solid #eceff4;
+      box-shadow: 0 0 0 2px #0a0c12, 0 8px 20px rgba(0,0,0,0.85);
+      border-radius: 6px;
+      padding: 8px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      color: #f8f9fa;
+    }
+
+    #dialogue-box.creepy-box {
+      border-color: #c92a2a;
+      background: rgba(18, 5, 10, 0.97);
+      color: #ffc9c9;
+    }
+
+    .dialogue-header {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+
+    #portrait-box {
+      width: 48px;
+      height: 48px;
+      min-width: 48px;
+      border: 2px solid #adb5bd;
+      background: #1c2029;
+      border-radius: 4px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dialogue-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    #speaker-name {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      color: #ffd43b;
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    #dialogue-text {
+      font-size: 16px;
+      line-height: 1.25;
+      min-height: 38px;
+      word-wrap: break-word;
+    }
+
+    #choice-list {
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      border-top: 1px dashed rgba(255,255,255,0.25);
+      padding-top: 6px;
+    }
+
+    .choice-btn {
+      background: #1e2430;
+      border: 1px solid #4c566a;
+      color: #eceff4;
+      padding: 6px 8px;
+      text-align: left;
+      font-family: 'VT323', monospace;
+      font-size: 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .choice-btn.selected, .choice-btn:active {
+      background: #3b4252;
+      border-color: #ffd43b;
+      color: #ffd43b;
+    }
+
+    .dialogue-next-hint {
+      align-self: flex-end;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7px;
+      color: #adb5bd;
+      animation: blinkCursor 0.8s infinite;
+    }
+
+    @keyframes blinkCursor {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    /* Overlay Screens (Title, Chapter Cutscene, Phone Menu, Endings) */
+    .screen-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: rgba(11, 14, 20, 0.96);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      text-align: center;
+      color: #eceff4;
+    }
+
+    .title-logo {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 15px;
+      line-height: 1.5;
+      color: #eceff4;
+      text-shadow: 0 3px 0 #8f1d44, 0 0 15px rgba(143, 29, 68, 0.8);
+      margin-bottom: 8px;
+    }
+
+    .title-sub {
+      font-size: 16px;
+      color: #a3be8c;
+      margin-bottom: 16px;
+      max-width: 300px;
+    }
+
+    .pixel-btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      background: #8f1d44;
+      color: #fff;
+      border: 2px solid #ff8787;
+      padding: 11px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #4a0a20;
+      margin: 5px;
+    }
+
+    .pixel-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #4a0a20;
+    }
+
+    .pixel-btn.secondary {
+      background: #2e3440;
+      border-color: #88c0d0;
+      box-shadow: 0 4px 0 #191d24;
+    }
+
+    /* Phone / Status Modal */
+    #phone-modal {
+      display: none;
+      justify-content: flex-start;
+      padding-top: 14px;
+      overflow-y: auto;
+    }
+
+    .phone-card {
+      width: 100%;
+      background: #191e28;
+      border: 2px solid #4c566a;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 8px;
+      text-align: left;
+    }
+
+    .phone-card h4 {
+      margin: 0 0 6px 0;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      color: #88c0d0;
+    }
+
+    /* Handheld Controls Area */
+    #controls-deck {
+      padding: 12px 6px 4px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .main-controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px;
+    }
+
+    /* D-Pad */
+    .dpad-container {
+      position: relative;
+      width: 118px;
+      height: 118px;
+    }
+
+    .dpad-btn {
+      position: absolute;
+      width: 38px;
+      height: 38px;
+      background: var(--dpad-bg);
+      border: 2px solid #15171c;
+      color: #868e96;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      box-shadow: 0 4px 0 #111317;
+      cursor: pointer;
+    }
+
+    .dpad-btn:active, .dpad-btn.pressed {
+      background: #3b404c;
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #111317;
+      color: #fff;
+    }
+
+    #btn-up { top: 0; left: 40px; border-radius: 6px 6px 0 0; }
+    #btn-down { bottom: 0; left: 40px; border-radius: 0 0 6px 6px; }
+    #btn-left { top: 40px; left: 0; border-radius: 6px 0 0 6px; }
+    #btn-right { top: 40px; right: 0; border-radius: 0 6px 6px 0; }
+    .dpad-center {
+      position: absolute;
+      top: 40px;
+      left: 40px;
+      width: 38px;
+      height: 38px;
+      background: var(--dpad-bg);
+      pointer-events: none;
+    }
+
+    /* A / B Action Buttons */
+    .ab-container {
+      display: flex;
+      gap: 14px;
+      transform: rotate(-22deg);
+      margin-right: 6px;
+    }
+
+    .action-btn-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .round-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #b82958, var(--btn-a-b));
+      border: 2px solid #47091e;
+      box-shadow: 0 5px 0 var(--btn-a-b-shadow), 0 8px 14px rgba(0,0,0,0.35);
+      color: rgba(255,255,255,0.85);
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .round-btn:active, .round-btn.pressed {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 var(--btn-a-b-shadow);
+    }
+
+    .btn-label {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      color: #495057;
+      letter-spacing: 1px;
+    }
+
+    /* Start / Select / Audio Row */
+    .meta-controls-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 18px;
+      margin-top: 2px;
+    }
+
+    .pill-btn-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transform: rotate(-18deg);
+    }
+
+    .pill-btn {
+      width: 44px;
+      height: 14px;
+      border-radius: 10px;
+      background: #6c707d;
+      border: 1px solid #3f424a;
+      box-shadow: 0 3px 0 #3f424a;
+      cursor: pointer;
+    }
+
+    .pill-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #3f424a;
+    }
+
+    .pill-label {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 6px;
+      color: #495057;
+    }
+
+    /* Speaker Vents */
+    .speaker-vents {
+      position: absolute;
+      bottom: 12px;
+      right: 18px;
+      display: flex;
+      gap: 5px;
+      transform: rotate(-28deg);
+      pointer-events: none;
+    }
+
+    .vent {
+      width: 4px;
+      height: 24px;
+      background: rgba(0, 0, 0, 0.22);
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+  <div id="handheld-chassis">
+    <!-- Top Header -->
+    <div class="shell-header">
+      <div class="power-indicator">
+        <span id="power-led" class="led-dot"></span>
+        <span>DUAL-REALM BOY</span>
+      </div>
+      <span id="pwa-status-text">PWA READY</span>
+    </div>
+
+    <!-- Screen Bezel -->
+    <div id="screen-bezel">
+      <div class="bezel-top-line">
+        <span>PSYCHE-ENGINE 3D</span>
+        <div class="bezel-stripes"></div>
+        <span id="chapter-badge-top">CH.1</span>
+      </div>
+
+      <!-- LCD Viewport -->
+      <div id="lcd-screen">
+        <canvas id="three-canvas"></canvas>
+        <div class="scanlines"></div>
+        <div id="darkness-vignette"></div>
+        <div id="glitch-overlay"></div>
+
+        <!-- HUD -->
+        <div id="game-hud" style="display:none;">
+          <div class="hud-row">
+            <span id="hud-char" class="badge-char">ARIF</span>
+            <span id="hud-location" style="font-size:13px; color:#eceff4;">Kamar Kos & Kerja</span>
+            <span id="hud-dim" class="badge-dim">REALITA</span>
+          </div>
+          <div class="stat-bars">
+            <div class="stat-item">
+              <div class="stat-label">
+                <span>DARKNESS</span>
+                <span id="val-darkness">20%</span>
+              </div>
+              <div class="bar-track">
+                <div id="bar-darkness" class="bar-fill" style="width:20%; background:#c92a2a;"></div>
+              </div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">
+                <span>BISNIS/DANA</span>
+                <span id="val-business">15%</span>
+              </div>
+              <div class="bar-track">
+                <div id="bar-business" class="bar-fill" style="width:15%; background:#f59f00;"></div>
+              </div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">
+                <span>IKATAN ARUM</span>
+                <span id="val-bond">65%</span>
+              </div>
+              <div class="bar-track">
+                <div id="bar-bond" class="bar-fill" style="width:65%; background:#f783ac;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interact Prompt -->
+        <div id="interact-prompt">[A] INTERAKSI</div>
+
+        <!-- Toast -->
+        <div id="toast-msg"></div>
+
+        <!-- RPG Dialogue Box -->
+        <div id="dialogue-box">
+          <div class="dialogue-header">
+            <div id="portrait-box"></div>
+            <div class="dialogue-content">
+              <span id="speaker-name">ARIF</span>
+              <div id="dialogue-text"></div>
+            </div>
+          </div>
+          <div id="choice-list"></div>
+          <div id="dialogue-hint" class="dialogue-next-hint">[A] LANJUT ▼</div>
+        </div>
+
+        <!-- Title Screen Overlay -->
+        <div id="title-screen" class="screen-overlay">
+          <div style="font-family:'Press Start 2P',monospace; font-size:8px; color:#f783ac; margin-bottom:8px;">
+            PSYCHOLOGICAL TOP-DOWN RPG
+          </div>
+          <div class="title-logo">ECHOES OF<br/>SOLITUDE</div>
+          <div class="title-sub">
+            Kisah <b>Arif</b> yang berjuang membangun bisnis & menyembunyikan lukanya, serta <b>Arum</b> yang setia mengetuk pintu hatinya.
+          </div>
+          <button id="btn-start-game" class="pixel-btn">MULAI CERITA</button>
+          <button id="btn-how-to" class="pixel-btn secondary">PANDUAN</button>
+          <div style="font-size:12px; color:#868e96; margin-top:12px;">
+            D-Pad: Gerak | A: Interaksi | B: Lari | START: HP/Status
+          </div>
+        </div>
+
+        <!-- Chapter Transition Cutscene Overlay -->
+        <div id="chapter-overlay" class="screen-overlay" style="display:none;">
+          <div id="chap-num" style="font-family:'Press Start 2P',monospace; font-size:9px; color:#ffd43b; margin-bottom:8px;">CHAPTER 1</div>
+          <div id="chap-title" class="title-logo" style="font-size:13px;">BAYANG DI BALIK LAYAR</div>
+          <div id="chap-desc" class="title-sub" style="font-size:15px;"></div>
+          <button id="btn-chap-continue" class="pixel-btn">MASUK KE DUNIA</button>
+        </div>
+
+        <!-- Phone & Status Modal (START / SELECT) -->
+        <div id="phone-modal" class="screen-overlay">
+          <div style="width:100%; display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-family:'Press Start 2P',monospace; font-size:9px; color:#ffd43b;">PONSEL & KONDISI</span>
+            <button id="btn-close-phone" class="pixel-btn secondary" style="padding:5px 8px; font-size:8px; margin:0;">TUTUP [B]</button>
+          </div>
+          <div class="phone-card">
+            <h4>STATUS KARAKTER AKTIF</h4>
+            <div id="phone-status-detail" style="font-size:14px; line-height:1.35;"></div>
+          </div>
+          <div class="phone-card">
+            <h4>PESAN MASUK TERAKHIR</h4>
+            <div id="phone-messages" style="font-size:14px; line-height:1.35; color:#d8dee9;"></div>
+          </div>
+          <div class="phone-card">
+            <h4>TARGET CHAPTER INI</h4>
+            <div id="phone-quest" style="font-size:14px; line-height:1.35; color:#a3be8c;"></div>
+          </div>
+          <button id="btn-toggle-audio" class="pixel-btn secondary" style="width:100%; font-size:8px;">SUARA: AKTIF</button>
+        </div>
+
+        <!-- Ending Overlay -->
+        <div id="ending-overlay" class="screen-overlay" style="display:none;">
+          <div id="ending-tag" style="font-family:'Press Start 2P',monospace; font-size:8px; color:#ff6b6b; margin-bottom:6px;">ENDING</div>
+          <div id="ending-title" class="title-logo" style="font-size:13px;"></div>
+          <div id="ending-story" class="title-sub" style="font-size:15px; max-height:160px; overflow-y:auto;"></div>
+          <div id="ending-stats" style="font-size:13px; color:#ffd43b; margin-bottom:10px;"></div>
+          <button id="btn-restart-game" class="pixel-btn">MAIN ULANG (PARALLEL PATH)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Physical-Style Controls Deck -->
+    <div id="controls-deck">
+      <div class="main-controls-row">
+        <!-- D-Pad -->
+        <div class="dpad-container">
+          <button id="btn-up" class="dpad-btn" aria-label="Atas">▲</button>
+          <button id="btn-down" class="dpad-btn" aria-label="Bawah">▼</button>
+          <button id="btn-left" class="dpad-btn" aria-label="Kiri">◀</button>
+          <button id="btn-right" class="dpad-btn" aria-label="Kanan">▶</button>
+          <div class="dpad-center"></div>
+        </div>
+
+        <!-- A / B Buttons -->
+        <div class="ab-container">
+          <div class="action-btn-wrap">
+            <button id="btn-b" class="round-btn" aria-label="Tombol B">B</button>
+            <span class="btn-label">B / LARI</span>
+          </div>
+          <div class="action-btn-wrap" style="margin-top:-12px;">
+            <button id="btn-a" class="round-btn" aria-label="Tombol A">A</button>
+            <span class="btn-label">A / AKSI</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Select / Start -->
+      <div class="meta-controls-row">
+        <div class="pill-btn-wrap">
+          <button id="btn-select" class="pill-btn" aria-label="Select / Audio"></button>
+          <span class="pill-label">MUTE</span>
+        </div>
+        <div class="pill-btn-wrap">
+          <button id="btn-start" class="pill-btn" aria-label="Start / Ponsel"></button>
+          <span class="pill-label">PONSEL / MENU</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="speaker-vents">
+      <div class="vent"></div>
+      <div class="vent"></div>
+      <div class="vent"></div>
+      <div class="vent"></div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. PWA INLINE MANIFEST & SERVICE WORKER SETUP
+     * =========================================================================
+     */
+    (function initPWA() {
+      try {
+        const manifestObj = {
+          name: "Echoes of Solitude - Arif & Arum RPG",
+          short_name: "SolitudeRPG",
+          start_url: ".",
+          display: "standalone",
+          background_color: "#121418",
+          theme_color: "#1e2229",
+          icons: [{
+            src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%238f1d44'/><text x='32' y='42' font-size='28' text-anchor='middle' fill='white'>A</text></svg>",
+            sizes: "64x64",
+            type: "image/svg+xml"
+          }]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
+        const manifestURL = URL.createObjectURL(manifestBlob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = manifestURL;
+        document.head.appendChild(link);
+
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+          const swCode = `
+            self.addEventListener('install', e => self.skipWaiting());
+            self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+            self.addEventListener('fetch', e => {});
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (e) {
+        console.warn("PWA fallback mode:", e);
+      }
+    })();
+
+    /**
+     * =========================================================================
+     * 2. RETRO AUDIO SYNTHESIZER (WEB AUDIO API - CHIPTUNE & GLOOMY AMBIENT)
+     * =========================================================================
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmTimer = null;
+        this.mode = 'reality'; // 'reality' | 'void' | 'creepy'
+        this.step = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playTone(freq, duration, type = 'square', gainVal = 0.06, slideTo = null) {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      sfxBlip() { this.playTone(580, 0.05, 'square', 0.04); }
+      sfxConfirm() {
+        this.playTone(523.25, 0.08, 'square', 0.06);
+        setTimeout(() => this.playTone(783.99, 0.12, 'square', 0.06), 65);
+      }
+      sfxCancel() { this.playTone(300, 0.1, 'triangle', 0.06, 180); }
+      sfxPhone() {
+        this.playTone(880, 0.08, 'square', 0.05);
+        setTimeout(() => this.playTone(1174.66, 0.12, 'square', 0.05), 90);
+      }
+      sfxGlitch() {
+        for (let i = 0; i < 4; i++) {
+          setTimeout(() => {
+            this.playTone(90 + Math.random() * 400, 0.08, 'sawtooth', 0.08, 45);
+          }, i * 55);
+        }
+      }
+
+      startBGM(mode = 'reality') {
+        this.mode = mode;
+        if (this.bgmTimer) clearInterval(this.bgmTimer);
+        this.step = 0;
+
+        // Melodic melancholic GameBoy loop vs Creepy void drone
+        const realityNotes = [
+          261.63, 329.63, 392.00, 493.88,
+          440.00, 392.00, 329.63, 293.66,
+          246.94, 293.66, 392.00, 440.00,
+          392.00, 329.63, 293.66, 261.63
+        ];
+        const voidNotes = [
+          130.81, 138.59, 123.47, 110.00,
+          103.83, 110.00, 98.00, 92.50
+        ];
+
+        this.bgmTimer = setInterval(() => {
+          if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+          if (this.mode === 'reality') {
+            const n = realityNotes[this.step % realityNotes.length];
+            this.playTone(n, 0.28, 'triangle', 0.03);
+            if (this.step % 4 === 0) {
+              this.playTone(n * 0.5, 0.35, 'sine', 0.035);
+            }
+          } else {
+            const n = voidNotes[this.step % voidNotes.length];
+            this.playTone(n, 0.55, 'sawtooth', 0.025, n * 0.94);
+          }
+          this.step++;
+        }, 380);
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /**
+     * =========================================================================
+     * 3. PIXEL-ART PORTRAIT GENERATOR (SVG DATA FOR DIALOGUE BOX)
+     * =========================================================================
+     */
+    function getPortraitSVG(speaker) {
+      const s = speaker.toUpperCase();
+      if (s.includes('ARIF')) {
+        return `<svg viewBox="0 0 16 16" width="44" height="44" shape-rendering="crispEdges">
+          <rect width="16" height="16" fill="#1f2937"/>
+          <rect x="4" y="2" width="8" height="3" fill="#111827"/>
+          <rect x="3" y="4" width="10" height="7" fill="#eab38f"/>
+          <rect x="5" y="6" width="2" height="2" fill="#111827"/>
+          <rect x="9" y="6" width="2" height="2" fill="#111827"/>
+          <rect x="5" y="8" width="2" height="1" fill="#9ca3af"/>
+          <rect x="9" y="8" width="2" height="1" fill="#9ca3af"/>
+          <rect x="6" y="10" width="4" height="1" fill="#7c2d12"/>
+          <rect x="3" y="12" width="10" height="4" fill="#374151"/>
+        </svg>`;
+      }
+      if (s.includes('ARUM')) {
+        return `<svg viewBox="0 0 16 16" width="44" height="44" shape-rendering="crispEdges">
+          <rect width="16" height="16" fill="#2d1b2e"/>
+          <rect x="3" y="2" width="10" height="10" fill="#2b1712"/>
+          <rect x="4" y="4" width="8" height="7" fill="#f3c6a5"/>
+          <rect x="5" y="6" width="2" height="2" fill="#1f2937"/>
+          <rect x="9" y="6" width="2" height="2" fill="#1f2937"/>
+          <rect x="6" y="9" width="4" height="1" fill="#be185d"/>
+          <rect x="3" y="12" width="10" height="4" fill="#f472b6"/>
+        </svg>`;
+      }
+      if (s.includes('BAYANG') || s.includes('VOID') || s.includes('BISIKAN')) {
+        return `<svg viewBox="0 0 16 16" width="44" height="44" shape-rendering="crispEdges">
+          <rect width="16" height="16" fill="#090308"/>
+          <rect x="4" y="2" width="8" height="12" fill="#180814"/>
+          <rect x="5" y="6" width="2" height="2" fill="#ff2a2a"/>
+          <rect x="9" y="6" width="2" height="2" fill="#ff2a2a"/>
+          <rect x="6" y="10" width="4" height="2" fill="#ff2a2a"/>
+        </svg>`;
+      }
+      return `<svg viewBox="0 0 16 16" width="44" height="44" shape-rendering="crispEdges">
+        <rect width="16" height="16" fill="#1e293b"/>
+        <rect x="5" y="3" width="6" height="6" fill="#cbd5e1"/>
+        <rect x="3" y="10" width="10" height="6" fill="#64748b"/>
+      </svg>`;
+    }
+
+    /**
+     * =========================================================================
+     * 4. GAME STATE & NARRATIVE ENGINE (CHAPTERS, SWITCHING, PARALLEL ENDINGS)
+     * =========================================================================
+     */
+    const gameState = {
+      started: false,
+      paused: false,
+      chapter: 1,            // 1: Arif Hustle, 2: Arum Quiet Support, 3: Convergence/Abyss
+      activeChar: 'ARIF',    // 'ARIF' | 'ARUM'
+      dimension: 'REALITY',  // 'REALITY' | 'VOID'
+      darkness: 25,          // 0 - 100 (If 100 -> Early Bad Ending: Arif dies in despair)
+      business: 15,          // 0 - 100 (Startup & Freelance progress)
+      bond: 60,              // 0 - 100 (Arum's connection & emotional trust)
+      money: 250000,         // Rupiah
+      stepProgress: 0,       // Tasks completed in current chapter
+      arumSolvedIssue: false,
+      arifOpenedUp: false,
+      lastMessage: "Arum: 'Mas, udah makan malam belum? Jangan begadang terus ya...'",
+      currentQuest: "Selesaikan 2 pekerjaan (Laptop/Meja Kerja) & cek ponselmu."
+    };
+
+    // DOM References
+    const hudEl = document.getElementById('game-hud');
+    const hudCharEl = document.getElementById('hud-char');
+    const hudLocEl = document.getElementById('hud-location');
+    const hudDimEl = document.getElementById('hud-dim');
+    const valDarknessEl = document.getElementById('val-darkness');
+    const barDarknessEl = document.getElementById('bar-darkness');
+    const valBusinessEl = document.getElementById('val-business');
+    const barBusinessEl = document.getElementById('bar-business');
+    const valBondEl = document.getElementById('val-bond');
+    const barBondEl = document.getElementById('bar-bond');
+    const chapBadgeTop = document.getElementById('chapter-badge-top');
+    const powerLed = document.getElementById('power-led');
+    const vignetteEl = document.getElementById('darkness-vignette');
+    const glitchEl = document.getElementById('glitch-overlay');
+    const promptEl = document.getElementById('interact-prompt');
+    const toastEl = document.getElementById('toast-msg');
+
+    function showToast(msg, duration = 2600) {
+      toastEl.textContent = msg;
+      toastEl.style.opacity = '1';
+      clearTimeout(toastEl._timer);
+      toastEl._timer = setTimeout(() => {
+        toastEl.style.opacity = '0';
+      }, duration);
+    }
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function modifyStats({ darkness = 0, business = 0, bond = 0, money = 0 }) {
+      gameState.darkness = clamp(gameState.darkness + darkness, 0, 100);
+      gameState.business = clamp(gameState.business + business, 0, 100);
+      gameState.bond = clamp(gameState.bond + bond, 0, 100);
+      gameState.money = Math.max(0, gameState.money + money);
+      updateHUD();
+
+      // Check Immediate Mental Darkness Collapse (Early Tragic Death)
+      if (gameState.darkness >= 100) {
+        triggerEnding('DARKNESS_DEATH');
+      }
+    }
+
+    function updateHUD() {
+      hudCharEl.textContent = gameState.activeChar;
+      hudCharEl.className = 'badge-char' + (gameState.activeChar === 'ARUM' ? ' arum' : '');
+
+      hudDimEl.textContent = gameState.dimension === 'VOID' ? 'MENTAL VOID' : 'REALITA';
+      hudDimEl.className = 'badge-dim' + (gameState.dimension === 'VOID' ? ' void' : '');
+
+      chapBadgeTop.textContent = `CH.${gameState.chapter}`;
+
+      valDarknessEl.textContent = `${gameState.darkness}%`;
+      barDarknessEl.style.width = `${gameState.darkness}%`;
+
+      valBusinessEl.textContent = `${gameState.business}%`;
+      barBusinessEl.style.width = `${gameState.business}%`;
+
+      valBondEl.textContent = `${gameState.bond}%`;
+      barBondEl.style.width = `${gameState.bond}%`;
+
+      // Visual psychological feedback on screen vignette & LED
+      if (gameState.darkness >= 70) {
+        powerLed.classList.add('darkness-high');
+        vignetteEl.style.boxShadow = 'inset 0 0 65px rgba(140, 0, 25, 0.85)';
+      } else if (gameState.darkness >= 45) {
+        powerLed.classList.remove('darkness-high');
+        vignetteEl.style.boxShadow = 'inset 0 0 38px rgba(15, 10, 25, 0.65)';
+      } else {
+        powerLed.classList.remove('darkness-high');
+        vignetteEl.style.boxShadow = 'inset 0 0 12px rgba(0, 0, 0, 0.25)';
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 5. DIALOGUE & BRANCHING CHOICE SYSTEM
+     * =========================================================================
+     */
+    const dialogueSystem = {
+      active: false,
+      queue: [],
+      currentIndex: 0,
+      typing: false,
+      typeTimer: null,
+      fullText: '',
+      choices: null,
+      selectedChoice: 0,
+      onComplete: null
+    };
+
+    const dialogueBox = document.getElementById('dialogue-box');
+    const portraitBox = document.getElementById('portrait-box');
+    const speakerNameEl = document.getElementById('speaker-name');
+    const dialogueTextEl = document.getElementById('dialogue-text');
+    const choiceListEl = document.getElementById('choice-list');
+    const dialogueHintEl = document.getElementById('dialogue-hint');
+
+    function startDialogue(lines, onComplete = null) {
+      dialogueSystem.active = true;
+      dialogueSystem.queue = lines;
+      dialogueSystem.currentIndex = 0;
+      dialogueSystem.onComplete = onComplete;
+      dialogueBox.style.display = 'flex';
+      renderDialogueLine();
+    }
+
+    function renderDialogueLine() {
+      const item = dialogueSystem.queue[dialogueSystem.currentIndex];
+      if (!item) {
+        closeDialogue();
+        return;
+      }
+
+      speakerNameEl.textContent = item.speaker || 'NARATOR';
+      portraitBox.innerHTML = getPortraitSVG(item.speaker || '');
+
+      if (item.creepy) {
+        dialogueBox.classList.add('creepy-box');
+        glitchEl.classList.add('glitch-active');
+        sound.sfxGlitch();
+        setTimeout(() => glitchEl.classList.remove('glitch-active'), 450);
+      } else {
+        dialogueBox.classList.remove('creepy-box');
+      }
+
+      choiceListEl.style.display = 'none';
+      choiceListEl.innerHTML = '';
+      dialogueSystem.choices = item.choices || null;
+      dialogueSystem.selectedChoice = 0;
+
+      // Typewriter effect
+      clearInterval(dialogueSystem.typeTimer);
+      dialogueSystem.typing = true;
+      dialogueSystem.fullText = item.text;
+      dialogueTextEl.textContent = '';
+      dialogueHintEl.style.display = 'none';
+
+      let idx = 0;
+      dialogueSystem.typeTimer = setInterval(() => {
+        if (idx < dialogueSystem.fullText.length) {
+          dialogueTextEl.textContent += dialogueSystem.fullText[idx];
+          if (idx % 3 === 0) sound.sfxBlip();
+          idx++;
+        } else {
+          finishTyping();
+        }
+      }, 22);
+    }
+
+    function finishTyping() {
+      clearInterval(dialogueSystem.typeTimer);
+      dialogueSystem.typing = false;
+      dialogueTextEl.textContent = dialogueSystem.fullText;
+
+      if (dialogueSystem.choices && dialogueSystem.choices.length > 0) {
+        dialogueHintEl.style.display = 'none';
+        choiceListEl.style.display = 'flex';
+        dialogueSystem.choices.forEach((c, i) => {
+          const btn = document.createElement('button');
+          btn.className = 'choice-btn' + (i === 0 ? ' selected' : '');
+          btn.innerHTML = `<span>${i === 0 ? '▶' : ' '}</span> <span>${c.label}</span>`;
+          btn.addEventListener('click', () => {
+            dialogueSystem.selectedChoice = i;
+            selectCurrentChoice();
+          });
+          choiceListEl.appendChild(btn);
+        });
+      } else {
+        dialogueHintEl.style.display = 'block';
+      }
+    }
+
+    function updateChoiceHighlight() {
+      const btns = choiceListEl.querySelectorAll('.choice-btn');
+      btns.forEach((b, i) => {
+        if (i === dialogueSystem.selectedChoice) {
+          b.classList.add('selected');
+          b.firstElementChild.textContent = '▶';
+        } else {
+          b.classList.remove('selected');
+          b.firstElementChild.textContent = ' ';
+        }
+      });
+    }
+
+    function selectCurrentChoice() {
+      if (!dialogueSystem.choices) return;
+      sound.sfxConfirm();
+      const chosen = dialogueSystem.choices[dialogueSystem.selectedChoice];
+      dialogueSystem.choices = null;
+      if (chosen.effect) chosen.effect();
+      if (chosen.nextLines) {
+        dialogueSystem.queue.splice(dialogueSystem.currentIndex + 1, 0, ...chosen.nextLines);
+      }
+      dialogueSystem.currentIndex++;
+      renderDialogueLine();
+    }
+
+    function advanceDialogue() {
+      if (!dialogueSystem.active) return;
+      if (dialogueSystem.typing) {
+        finishTyping();
+        return;
+      }
+      if (dialogueSystem.choices) {
+        selectCurrentChoice();
+        return;
+      }
+      sound.sfxConfirm();
+      dialogueSystem.currentIndex++;
+      if (dialogueSystem.currentIndex < dialogueSystem.queue.length) {
+        renderDialogueLine();
+      } else {
+        closeDialogue();
+      }
+    }
+
+    function closeDialogue() {
+      dialogueSystem.active = false;
+      dialogueBox.style.display = 'none';
+      const cb = dialogueSystem.onComplete;
+      dialogueSystem.onComplete = null;
+      if (cb) cb();
+    }
+
+    /**
+     * =========================================================================
+     * 6. THREE.JS TOP-DOWN 3D ENGINE (LOW-POLY / RETRO GAMEBOY 3D WORLD)
+     * =========================================================================
+     */
+    const canvas = document.getElementById('three-canvas');
+    const lcdScreen = document.getElementById('lcd-screen');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x161b22);
+    scene.fog = new THREE.FogExp2(0x161b22, 0.035);
+
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+    camera.position.set(0, 11.5, 9.5);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+
+    function resizeThree() {
+      const rect = lcdScreen.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        renderer.setSize(rect.width, rect.height, false);
+        camera.aspect = rect.width / rect.height;
+        camera.updateProjectionMatrix();
+      }
+    }
+    window.addEventListener('resize', resizeThree);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xd8dee9, 0.75);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff3bf, 0.85);
+    dirLight.position.set(6, 14, 8);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    const pointLight = new THREE.PointLight(0x88c0d0, 0.8, 12);
+    pointLight.position.set(0, 3, 0);
+    scene.add(pointLight);
+
+    // World Container
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    // Player Mesh (Stylized Chibi/Voxel Character)
+    const playerGroup = new THREE.Group();
+    const bodyGeo = new THREE.BoxGeometry(0.75, 0.9, 0.55);
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x3b82f6 });
+    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+    bodyMesh.position.y = 0.65;
+    playerGroup.add(bodyMesh);
+
+    const headGeo = new THREE.BoxGeometry(0.72, 0.68, 0.68);
+    const headMat = new THREE.MeshLambertMaterial({ color: 0xf1c27d });
+    const headMesh = new THREE.Mesh(headGeo, headMat);
+    headMesh.position.y = 1.45;
+    playerGroup.add(headMesh);
+
+    const hairGeo = new THREE.BoxGeometry(0.78, 0.32, 0.76);
+    const hairMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+    const hairMesh = new THREE.Mesh(hairGeo, hairMat);
+    hairMesh.position.y = 1.72;
+    playerGroup.add(hairMesh);
+
+    scene.add(playerGroup);
+
+    function setPlayerAppearance(charName) {
+      if (charName === 'ARIF') {
+        bodyMat.color.setHex(0x334155); // Dark hoodie
+        hairMat.color.setHex(0x0f172a);
+        hairMesh.scale.set(1, 1, 1);
+      } else {
+        bodyMat.color.setHex(0xec4899); // Warm pink sweater for Arum
+        hairMat.color.setHex(0x3e2723);
+        hairMesh.scale.set(1.08, 1.8, 1.15);
+      }
+    }
+
+    // Map & Interactables Registry
+    let colliders = [];
+    let interactables = [];
+    let floatingOrbs = [];
+
+    function clearWorld() {
+      while (worldGroup.children.length > 0) {
+        worldGroup.remove(worldGroup.children[0]);
+      }
+      colliders = [];
+      interactables = [];
+      floatingOrbs = [];
+    }
+
+    function addProp(x, z, w, h, d, color, isSolid = true) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mat = new THREE.MeshLambertMaterial({ color });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, h / 2, z);
+      worldGroup.add(mesh);
+      if (isSolid) {
+        colliders.push({ minX: x - w / 2 - 0.35, maxX: x + w / 2 + 0.35, minZ: z - d / 2 - 0.35, maxZ: z + d / 2 + 0.35 });
+      }
+      return mesh;
+    }
+
+    function addInteractable(x, z, label, color, onInteract) {
+      // Glowing marker crystal / ring above object
+      const markerGeo = new THREE.OctahedronGeometry(0.24, 0);
+      const markerMat = new THREE.MeshBasicMaterial({ color, wireframe: false });
+      const marker = new THREE.Mesh(markerGeo, markerMat);
+      marker.position.set(x, 1.85, z);
+      worldGroup.add(marker);
+      floatingOrbs.push(marker);
+
+      interactables.push({ x, z, label, radius: 1.45, onInteract, marker });
+    }
+
+    /**
+     * =========================================================================
+     * 7. MAP BUILDERS (REALITY ROOMS, ARUM'S CAFE, & CREEPY MENTAL VOID)
+     * =========================================================================
+     */
+    function buildMap(mapId) {
+      clearWorld();
+      playerGroup.position.set(0, 0, 3.2);
+
+      if (mapId === 'ARIF_ROOM') {
+        gameState.dimension = 'REALITY';
+        hudLocEl.textContent = 'Kos & Studio Arif';
+        scene.background.setHex(0x1b2028);
+        scene.fog = new THREE.FogExp2(0x1b2028, 0.03);
+        ambientLight.color.setHex(0xd8dee9);
+        ambientLight.intensity = 0.78;
+        sound.startBGM('reality');
+
+        // Floor & Walls
+        addProp(0, 0, 12, 0.2, 10, 0x3b4252, false);
+        addProp(0, -5.2, 12.4, 2.4, 0.4, 0x2e3440, true);
+        addProp(-6.2, 0, 0.4, 2.4, 10.4, 0x2e3440, true);
+        addProp(6.2, 0, 0.4, 2.4, 10.4, 0x2e3440, true);
+        addProp(0, 5.2, 12.4, 0.6, 0.4, 0x2e3440, true);
+
+        // Work Desk & Laptop (Freelance & Startup Pitch)
+        addProp(-3.2, -3.2, 2.6, 0.9, 1.3, 0x8d6e63, true);
+        addProp(-3.2, -3.2, 0.8, 0.5, 0.6, 0x38bdf8, false);
+        addInteractable(-3.2, -2.2, '[A] LAPTOP KERJA', 0x38bdf8, interactArifLaptop);
+
+        // Bed (Rest or Spiral into Mental Darkness)
+        addProp(3.5, -2.8, 2.2, 0.7, 3.2, 0x4c566a, true);
+        addProp(3.5, -3.9, 1.8, 0.25, 0.8, 0xeceff4, false);
+        addInteractable(2.1, -2.5, '[A] KASUR / ISTIRAHAT', 0xa3be8c, interactArifBed);
+
+        // Coffee & Phone Table
+        addProp(-3.5, 2.0, 1.4, 0.8, 1.4, 0x6d4c41, true);
+        addInteractable(-2.5, 2.0, '[A] PONSEL & KOPI', 0xf783ac, interactArifPhone);
+
+        // Door to Pitch / Next Phase
+        addProp(0, -4.9, 1.6, 2.1, 0.2, 0xd97706, false);
+        addInteractable(0, -4.1, '[A] PINTU KELUAR', 0xffd43b, interactArifDoor);
+
+      } else if (mapId === 'ARUM_CAFE') {
+        gameState.dimension = 'REALITY';
+        hudLocEl.textContent = 'Kafe & Co-Working Arum';
+        scene.background.setHex(0x271e26);
+        scene.fog = new THREE.FogExp2(0x271e26, 0.028);
+        ambientLight.color.setHex(0xffdeeb);
+        ambientLight.intensity = 0.85;
+        sound.startBGM('reality');
+
+        // Warm Cafe Floor
+        addProp(0, 0, 12, 0.2, 10, 0x5c4033, false);
+        addProp(0, -5.2, 12.4, 2.4, 0.4, 0x3e2723, true);
+        addProp(-6.2, 0, 0.4, 2.4, 10.4, 0x3e2723, true);
+        addProp(6.2, 0, 0.4, 2.4, 10.4, 0x3e2723, true);
+        addProp(0, 5.2, 12.4, 0.6, 0.4, 0x3e2723, true);
+
+        // Arum's Laptop (Helping Arif's Business Proposal)
+        addProp(-2.8, -2.8, 2.2, 0.85, 1.3, 0xd7ccc8, true);
+        addInteractable(-2.8, -1.8, '[A] BANTU PROPOSAL ARIF', 0xf783ac, interactArumWork);
+
+        // Client / Investor NPC Table
+        addProp(3.2, -2.5, 1.8, 0.85, 1.8, 0x8d6e63, true);
+        addProp(3.2, -3.6, 0.7, 1.4, 0.7, 0x10b981, true); // Client figure
+        addInteractable(2.1, -2.5, '[A] TEMUI KLIEN ARIF', 0x34d399, interactArumClient);
+
+        // Phone Corner (Check on Arif)
+        addProp(0, 1.8, 1.4, 0.8, 1.4, 0x4e342e, true);
+        addInteractable(0, 0.8, '[A] HUBUNGI ARIF', 0xffd43b, interactArumPhone);
+
+      } else if (mapId === 'MENTAL_VOID') {
+        gameState.dimension = 'VOID';
+        hudLocEl.textContent = 'LABIRIN SUNYI (VOID)';
+        scene.background.setHex(0x07040a);
+        scene.fog = new THREE.FogExp2(0x07040a, 0.065);
+        ambientLight.color.setHex(0xc92a2a);
+        ambientLight.intensity = 0.55;
+        sound.startBGM('void');
+        sound.sfxGlitch();
+
+        // Surreal Monochrome Floating Tiles (OMORI Black Space vibe)
+        addProp(0, 0, 11, 0.2, 11, 0x120c18, false);
+        addProp(0, -5.6, 11.4, 2.8, 0.4, 0x050208, true);
+        addProp(-5.6, 0, 0.4, 2.8, 11.4, 0x050208, true);
+        addProp(5.6, 0, 0.4, 2.8, 11.4, 0x050208, true);
+        addProp(0, 5.6, 11.4, 0.6, 0.4, 0x050208, true);
+
+        // Shadow "Extension" Figures
+        addProp(-3.2, -2.5, 0.8, 1.9, 0.8, 0x1f1124, true);
+        addInteractable(-3.2, -1.5, '[A] BAYANG ORANG TUA', 0xff4d6d, interactVoidParents);
+
+        addProp(3.2, -2.5, 0.8, 1.9, 0.8, 0x1f1124, true);
+        addInteractable(3.2, -1.5, '[A] BAYANG ARUM', 0xf783ac, interactVoidArum);
+
+        // Core Mirror / Abyss Center
+        addProp(0, -3.8, 1.4, 2.2, 0.3, 0x9d4edd, true);
+        addInteractable(0, -2.8, '[A] CERMIN KEBENARAN', 0xffd43b, interactVoidMirror);
+      }
+
+      updateHUD();
+    }
+
+    /**
+     * =========================================================================
+     * 8. STORY INTERACTIONS & CHAPTER PROGRESSION
+     * =========================================================================
+     */
+    function startChapter(chapNum) {
+      gameState.chapter = chapNum;
+      gameState.stepProgress = 0;
+
+      const overlay = document.getElementById('chapter-overlay');
+      const numEl = document.getElementById('chap-num');
+      const titleEl = document.getElementById('chap-title');
+      const descEl = document.getElementById('chap-desc');
+
+      if (chapNum === 1) {
+        gameState.activeChar = 'ARIF';
+        setPlayerAppearance('ARIF');
+        numEl.textContent = 'CHAPTER 1 — ARIF';
+        titleEl.textContent = 'TOPENG KEKUATAN';
+        descEl.textContent = 'Arif bekerja keras mengejar proyek freelance & merintis bisnisnya. Baginya, orang lain hanya pengisi sunyi—ia tak mau membuat Arum khawatir.';
+        gameState.currentQuest = 'Kerjakan proyek di Laptop, cek Ponsel dari Arum, lalu keluar pintu.';
+      } else if (chapNum === 2) {
+        gameState.activeChar = 'ARUM';
+        setPlayerAppearance('ARUM');
+        numEl.textContent = 'CHAPTER 2 — SWITCH KE ARUM';
+        titleEl.textContent = 'LANGKAH DI BALIK LAYAR';
+        descEl.textContent = 'Kini kamu bermain sebagai Arum. Arif mulai menutup diri. Bantu selesaikan masalah klien bisnis Arif secara diam-diam dan putuskan sikapmu padanya.';
+        gameState.currentQuest = 'Bantu proposal Arif, temui Klien, dan putuskan apakah tetap menghubungi Arif.';
+      } else if (chapNum === 3) {
+        gameState.activeChar = 'ARIF';
+        setPlayerAppearance('ARIF');
+        numEl.textContent = 'CHAPTER 3 — PENENTUAN';
+        titleEl.textContent = gameState.darkness >= 60 ? 'JURANG KESEPIAN' : 'TITIK BALIK';
+        descEl.textContent = gameState.darkness >= 60
+          ? 'Tekanan bisnis dan keterasingan menarik kesadaran Arif ke dimensi kelam di dalam pikirannya...'
+          : 'Hari penentuan tiba. Semua kerja keras Arif dan ketulusan Arum akan menentukan masa depan mereka.';
+        gameState.currentQuest = 'Hadapi cermin diri dan tentukan takdir akhir Arif.';
+      }
+
+      overlay.style.display = 'flex';
+      updateHUD();
+    }
+
+    // --- CHAPTER 1 INTERACTIONS (ARIF) ---
+    function interactArifLaptop() {
+      if (gameState.chapter !== 1) return;
+      startDialogue([
+        {
+          speaker: 'ARIF',
+          text: 'Deadline freelance menumpuk, dan pitch deck bisnis rintisanku belum selesai. Aku harus kuat sendirian.'
+        },
+        {
+          speaker: 'ARIF',
+          text: 'Bagaimana caraku menyelesaikan pekerjaan malam ini?',
+          choices: [
+            {
+              label: 'Lembur ekstrem sampai pagi (Bisnis +25%, Darkness +22%)',
+              effect: () => {
+                modifyStats({ business: 25, darkness: 22, money: 450000 });
+                gameState.stepProgress++;
+                showToast('Proyek selesai, tapi kepala terasa sangat berat...');
+              },
+              nextLines: [{
+                speaker: 'ARIF',
+                creepy: true,
+                text: 'Mataku berkunang-kunang... Tak apa. Kalau aku mati pun, setidaknya aku bebas dan tidak merepotkan siapa-siapa.'
+              }]
+            },
+            {
+              label: 'Kerja terukur & rapikan portofolio (Bisnis +15%, Darkness +5%)',
+              effect: () => {
+                modifyStats({ business: 15, darkness: 5, money: 300000 });
+                gameState.stepProgress++;
+                showToast('Progres bisnis meningkat stabil.');
+              },
+              nextLines: [{
+                speaker: 'ARIF',
+                text: 'Pelan-pelan. Bisnis ini butuh fondasi yang waras.'
+              }]
+            }
+          ]
+        }
+      ]);
+    }
+
+    function interactArifPhone() {
+      sound.sfxPhone();
+      startDialogue([
+        {
+          speaker: 'ARUM (PESAN)',
+          text: '"Mas Arif, aku tahu kamu lagi pusing ngejar target bisnis. Kalau butuh teman cerita atau bantuan desain, kabari aku ya. Aku khawatir kamu lupa makan."'
+        },
+        {
+          speaker: 'ARIF (BATIN)',
+          text: 'Dia khawatir lagi... Rasa khawatir itu cuma bikin aku merasa lemah dan terbebani. Apa balasanku?',
+          choices: [
+            {
+              label: 'Abaikan pesan & matikan notifikasi (Ikatan -25%, Darkness +20%)',
+              effect: () => {
+                modifyStats({ bond: -25, darkness: 20 });
+                gameState.lastMessage = 'Kamu mengabaikan pesan Arum. Layar ponsel sunyi.';
+                gameState.stepProgress++;
+              },
+              nextLines: [{
+                speaker: 'ARIF',
+                text: 'Lebih baik begini. Hubungan cuma ekstensi sementara. Pada akhirnya aku tetap sendiri.'
+              }]
+            },
+            {
+              label: 'Balas dingin: "Aku aman, jangan khawatir." (Ikatan -10%, Darkness +10%)',
+              effect: () => {
+                modifyStats({ bond: -10, darkness: 10 });
+                gameState.lastMessage = 'Arif: "Aku aman, jangan khawatir." (Dibaca Arum)';
+                gameState.stepProgress++;
+              },
+              nextLines: [{
+                speaker: 'ARIF',
+                text: 'Cukup singkat saja supaya dia tidak banyak bertanya.'
+              }]
+            },
+            {
+              label: 'Jujur sedikit: "Capek banget Rum, doain ya." (Ikatan +18%, Darkness -12%)',
+              effect: () => {
+                modifyStats({ bond: 18, darkness: -12 });
+                gameState.arifOpenedUp = true;
+                gameState.lastMessage = 'Arum: "Semangat Mas! Besok aku bantu cek proposalmu ya!"';
+                gameState.stepProgress++;
+              },
+              nextLines: [{
+                speaker: 'ARUM (PESAN)',
+                text: '"Makasih udah jujur Mas. Kamu nggak harus nanggung semuanya sendirian."'
+              }]
+            }
+          ]
+        }
+      ]);
+    }
+
+    function interactArifBed() {
+      startDialogue([
+        {
+          speaker: 'ARIF',
+          text: 'Kasur dingin menatapku. Istirahat sebentar?',
+          choices: [
+            {
+              label: 'Tidur sebentar untuk meredakan stres (Darkness -15%)',
+              effect: () => {
+                modifyStats({ darkness: -15 });
+                showToast('Pikiran sedikit lebih tenang.');
+              }
+            },
+            {
+              label: 'Melamun tentang kehampaan hidup (Darkness +18%)',
+              effect: () => {
+                modifyStats({ darkness: 18 });
+              },
+              nextLines: [{
+                speaker: 'BISIKAN',
+                creepy: true,
+                text: 'Untuk apa bertahan jika semua orang di sekitarmu hanya bayangan yang akan pergi?'
+              }]
+            }
+          ]
+        }
+      ]);
+    }
+
+    function interactArifDoor() {
+      if (gameState.stepProgress < 2) {
+        startDialogue([{
+          speaker: 'ARIF',
+          text: 'Aku belum bisa keluar. Aku harus mengecek Laptop kerja dan Ponselku terlebih dahulu.'
+        }]);
+        return;
+      }
+      startDialogue([
+        {
+          speaker: 'NARATOR',
+          text: 'Malam semakin larut. Di tempat lain, Arum merasakan ada sesuatu yang tidak beres dengan sikap diam Arif...'
+        }
+      ], () => {
+        startChapter(2);
+        buildMap('ARUM_CAFE');
+      });
+    }
+
+    // --- CHAPTER 2 INTERACTIONS (ARUM) ---
+    function interactArumWork() {
+      startDialogue([
+        {
+          speaker: 'ARUM',
+          text: 'Aku tahu Arif kewalahan menyusun proyeksi keuangan startup-nya. Dia terlalu gengsi untuk minta tolong.',
+          choices: [
+            {
+              label: 'Rapikan pitch deck & riset pasar untuk Arif (Bisnis +25%, Ikatan +10%)',
+              effect: () => {
+                modifyStats({ business: 25, bond: 10 });
+                gameState.arumSolvedIssue = true;
+                gameState.stepProgress++;
+                showToast('Arum menyelesaikan revisi vital bisnis Arif!');
+              },
+              nextLines: [{
+                speaker: 'ARUM',
+                text: 'Semoga ini bisa meringankan beban di pundaknya walau dia tidak suka dikhawatirkan.'
+              }]
+            },
+            {
+              label: 'Biarkan Arif mengurusnya sendiri (Bisnis +0%, Ikatan -10%)',
+              effect: () => {
+                modifyStats({ bond: -10 });
+                gameState.stepProgress++;
+              },
+              nextLines: [{
+                speaker: 'ARUM',
+                text: 'Mungkin dia memang butuh ruang untuk membuktikan dirinya sendiri...'
+              }]
+            }
+          ]
+        }
+      ]);
+    }
+
+    function interactArumClient() {
+      startDialogue([
+        {
+          speaker: 'KLIEN INVESTOR',
+          text: '"Kami tertarik dengan konsep bisnis Arif, tapi dia sulit dihubungi dan terkesan menutup diri. Apa dia bisa dipercaya?"',
+          choices: [
+            {
+              label: 'Yakinkan klien & jamin komitmen Arif (Bisnis +20%, Darkness Arif -10%)',
+              effect: () => {
+                modifyStats({ business: 20, darkness: -10 });
+                gameState.arumSolvedIssue = true;
+                gameState.stepProgress++;
+              },
+              nextLines: [{
+                speaker: 'KLIEN INVESTOR',
+                text: '"Baik, berkat penjelasan Anda, kami beri Arif kesempatan presentasi final besok."'
+              }]
+            },
+            {
+              label: 'Ragu-ragu menjawab karena kecewa pada Arif (Bisnis -10%, Darkness Arif +15%)',
+              effect: () => {
+                modifyStats({ business: -10, darkness: 15 });
+                gameState.stepProgress++;
+              },
+              nextLines: [{
+                speaker: 'KLIEN INVESTOR',
+                text: '"Hmm, kami akan mempertimbangkan ulang kerja sama ini."'
+              }]
+            }
+          ]
+        }
+      ]);
+    }
+
+    function interactArumPhone() {
+      if (gameState.stepProgress < 2) {
+        startDialogue([{
+          speaker: 'ARUM',
+          text: 'Sebelum menghubungi Arif, aku harus mengecek dokumen proposalnya dan menemui Klien di meja kanan dulu.'
+        }]);
+        return;
+      }
+      startDialogue([
+        {
+          speaker: 'ARUM',
+          text: 'Sudah larut malam dan Arif belum memberi kabar apa pun. Apa yang harus kulakukan sekarang?',
+          choices: [
+            {
+              label: 'Terus kabari & datangi kos Arif dengan hangat (Ikatan +25%, Darkness -20%)',
+              effect: () => {
+                modifyStats({ bond: 25, darkness: -20 });
+                gameState.lastMessage = 'Arum mengetuk pintu kos Arif: "Mas, aku bawain makanan & kabar baik."';
+              },
+              nextLines: [{
+                speaker: 'ARUM',
+                text: 'Aku tidak akan membiarkan dia tenggelam dalam kesepiannya sendiri.'
+              }]
+            },
+            {
+              label: 'Berhenti mengabari karena merasa tidak dibutuhkan (Ikatan -30%, Darkness +25%)',
+              effect: () => {
+                modifyStats({ bond: -30, darkness: 25 });
+                gameState.lastMessage = 'Arum berhenti mengirim pesan. Tidak ada lagi yang mengetuk pintu.';
+              },
+              nextLines: [{
+                speaker: 'ARUM',
+                text: 'Kalau keberadaanku cuma dianggap beban... mungkin lebih baik aku mundur.'
+              }]
+            }
+          ]
+        }
+      ], () => {
+        startChapter(3);
+        if (gameState.darkness >= 55) {
+          buildMap('MENTAL_VOID');
+        } else {
+          buildMap('ARIF_ROOM');
+        }
+      });
+    }
+
+    // --- CHAPTER 3 INTERACTIONS (CONVERGENCE / VOID) ---
+    function interactVoidParents() {
+      startDialogue([
+        {
+          speaker: 'BAYANG ORANG TUA',
+          creepy: true,
+          text: '"Kami mengkhawatirkanmu, Rif... Kenapa kamu selalu menjauh dan menanggung luka sendirian?"'
+        },
+        {
+          speaker: 'ARIF',
+          text: 'Kekhawatiran kalian hanya rantai! Aku bebas melakukan apa saja... bahkan jika aku harus menghilang!'
+        }
+      ]);
+    }
+
+    function interactVoidArum() {
+      startDialogue([
+        {
+          speaker: 'BAYANG ARUM',
+          creepy: gameState.bond < 40,
+          text: gameState.bond >= 40
+            ? '"Aku bukan sekadar ekstensi untuk mengusir sepimu, Mas. Aku nyata, dan aku memilih tetap di sampingmu."'
+            : '"Kamu bilang aku cuma pengisi kekosongan... Sekarang aku pergi. Kamu benar-benar bebas dan sendiri."'
+        }
+      ]);
+    }
+
+    function interactVoidMirror() {
+      evaluateFinalEnding();
+    }
+
+    function evaluateFinalEnding() {
+      // Check Parallel Endings
+      if (gameState.darkness >= 85 || (gameState.darkness >= 65 && gameState.bond < 35)) {
+        triggerEnding('DARKNESS_DEATH');
+      } else if (gameState.bond >= 55 && gameState.business >= 55 && gameState.darkness < 60) {
+        triggerEnding('TRUE_SHARED_LIGHT');
+      } else if (gameState.business >= 50 && gameState.bond < 50) {
+        triggerEnding('SOLITARY_SUCCESS');
+      } else {
+        triggerEnding('FRAGILE_DAWN');
+      }
+    }
+
+    function triggerEnding(type) {
+      gameState.paused = true;
+      const overlay = document.getElementById('ending-overlay');
+      const tagEl = document.getElementById('ending-tag');
+      const titleEl = document.getElementById('ending-title');
+      const storyEl = document.getElementById('ending-story');
+      const statsEl = document.getElementById('ending-stats');
+
+      if (type === 'DARKNESS_DEATH') {
+        sound.startBGM('void');
+        sound.sfxGlitch();
+        tagEl.textContent = 'BAD ENDING — CONSUMED BY SOLITUDE';
+        tagEl.style.color = '#ff4d6d';
+        titleEl.textContent = 'SUNYI YANG MENELAN';
+        storyEl.textContent = 'Menolak setiap uluran tangan dan memendam beban hingga batas terakhir, Arif tenggelam dalam kegelapan pikirannya sendiri. Di kamar yang sunyi itu, perjuangannya berakhir dengan tragis dan menyedihkan—meninggalkan penyesalan mendalam bagi Arum dan orang-orang yang mencintainya.';
+      } else if (type === 'TRUE_SHARED_LIGHT') {
+        sound.startBGM('reality');
+        sound.sfxConfirm();
+        tagEl.textContent = 'TRUE ENDING — SHARED LIGHT';
+        tagEl.style.color = '#38d9a9';
+        titleEl.textContent = 'CAHAYA YANG DIBAGI';
+        storyEl.textContent = 'Arif akhirnya menyadari bahwa mengizinkan Arum peduli bukanlah tanda kelemahan. Berkat kerja keras Arif dan dukungan diam-diam Arum, presentasi bisnis mereka berhasil. Arif tetap hidup, melangkah maju tanpa harus memikul dunia sendirian.';
+      } else if (type === 'SOLITARY_SUCCESS') {
+        sound.startBGM('void');
+        tagEl.textContent = 'PARALLEL ENDING — COLD THRONE';
+        tagEl.style.color = '#ffd43b';
+        titleEl.textContent = 'BEBAS DALAM DINGIN';
+        storyEl.textContent = 'Bisnis Arif perlahan berdiri dan ia bertahan hidup, tetapi dinding tinggi yang ia bangun membuat Arum pergi. Arif mendapatkan kebebasan mutlak yang ia yakini—namun setiap malam terasa hampa tanpa siapa pun di sisinya.';
+      } else {
+        sound.startBGM('reality');
+        tagEl.textContent = 'NEUTRAL ENDING — SECOND CHANCE';
+        tagEl.style.color = '#74c0fc';
+        titleEl.textContent = 'FAJAR YANG RAPUH';
+        storyEl.textContent = 'Arif selamat melewati masa tergelapnya. Meski bisnisnya belum sepenuhnya stabil, ia mulai belajar membalas pesan Arum dan mengakui bahwa ia manusia biasa yang butuh sandaran.';
+      }
+
+      statsEl.textContent = `Darkness: ${gameState.darkness}% | Bisnis: ${gameState.business}% | Ikatan Arum: ${gameState.bond}%`;
+      overlay.style.display = 'flex';
+    }
+
+    // Override Chapter 3 Reality Door / Mirror check
+    const origInteractArifDoor = interactArifDoor;
+    interactArifDoor = function() {
+      if (gameState.chapter === 3) {
+        startDialogue([
+          {
+            speaker: 'ARUM',
+            text: '"Mas Arif, klien sudah menunggu presentasi kita. Apa pun hasilnya hari ini, aku bangga sama perjuanganmu."'
+          },
+          {
+            speaker: 'ARIF',
+            text: 'Aku menarik napas panjang, menatap Arum, lalu melangkah menuju masa depan...'
+          }
+        ], () => {
+          evaluateFinalEnding();
+        });
+        return;
+      }
+      origInteractArifDoor();
+    };
+
+    /**
+     * =========================================================================
+     * 9. INPUT HANDLING (MOBILE VIRTUAL GAMEPAD + KEYBOARD)
+     * =========================================================================
+     */
+    const keys = { up: false, down: false, left: false, right: false, sprint: false };
+
+    function bindHoldButton(elId, keyName) {
+      const btn = document.getElementById(elId);
+      const start = (e) => {
+        e.preventDefault();
+        sound.init();
+        btn.classList.add('pressed');
+        keys[keyName] = true;
+        if (dialogueSystem.active && dialogueSystem.choices) {
+          if (keyName === 'up') {
+            dialogueSystem.selectedChoice = (dialogueSystem.selectedChoice - 1 + dialogueSystem.choices.length) % dialogueSystem.choices.length;
+            sound.sfxBlip();
+            updateChoiceHighlight();
+          } else if (keyName === 'down') {
+            dialogueSystem.selectedChoice = (dialogueSystem.selectedChoice + 1) % dialogueSystem.choices.length;
+            sound.sfxBlip();
+            updateChoiceHighlight();
+          }
+        }
+      };
+      const end = (e) => {
+        e.preventDefault();
+        btn.classList.remove('pressed');
+        keys[keyName] = false;
+      };
+      btn.addEventListener('touchstart', start, { passive: false });
+      btn.addEventListener('touchend', end, { passive: false });
+      btn.addEventListener('mousedown', start);
+      btn.addEventListener('mouseup', end);
+      btn.addEventListener('mouseleave', end);
+    }
+
+    bindHoldButton('btn-up', 'up');
+    bindHoldButton('btn-down', 'down');
+    bindHoldButton('btn-left', 'left');
+    bindHoldButton('btn-right', 'right');
+    bindHoldButton('btn-b', 'sprint');
+
+    function handleActionA() {
+      sound.init();
+      const phoneModal = document.getElementById('phone-modal');
+      if (phoneModal.style.display === 'flex') return;
+
+      if (dialogueSystem.active) {
+        advanceDialogue();
+        return;
+      }
+
+      if (!gameState.started || gameState.paused) return;
+
+      // Check nearby interactable
+      const nearest = getNearestInteractable();
+      if (nearest) {
+        sound.sfxConfirm();
+        nearest.onInteract();
+      }
+    }
+
+    function handleActionB() {
+      sound.init();
+      const phoneModal = document.getElementById('phone-modal');
+      if (phoneModal.style.display === 'flex') {
+        phoneModal.style.display = 'none';
+        sound.sfxCancel();
+      }
+    }
+
+    document.getElementById('btn-a').addEventListener('click', handleActionA);
+    document.getElementById('btn-b').addEventListener('click', handleActionB);
+
+    document.getElementById('btn-select').addEventListener('click', () => {
+      const muted = sound.toggleMute();
+      document.getElementById('btn-toggle-audio').textContent = muted ? 'SUARA: NONAKTIF' : 'SUARA: AKTIF';
+      showToast(muted ? 'Audio dimatikan' : 'Audio diaktifkan');
+    });
+
+    document.getElementById('btn-toggle-audio').addEventListener('click', () => {
+      const muted = sound.toggleMute();
+      document.getElementById('btn-toggle-audio').textContent = muted ? 'SUARA: NONAKTIF' : 'SUARA: AKTIF';
+    });
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      if (!gameState.started || dialogueSystem.active) return;
+      sound.sfxPhone();
+      const modal = document.getElementById('phone-modal');
+      document.getElementById('phone-status-detail').innerHTML =
+        `Karakter: <b>${gameState.activeChar}</b> | Dimensi: <b>${gameState.dimension}</b><br/>` +
+        `Dana Tabungan: <b>Rp ${gameState.money.toLocaleString('id-ID')}</b><br/>` +
+        `Mental Darkness: <b>${gameState.darkness}%</b> (100% = Game Over)`;
+      document.getElementById('phone-messages').textContent = gameState.lastMessage;
+      document.getElementById('phone-quest').textContent = gameState.currentQuest;
+      modal.style.display = 'flex';
+    });
+
+    document.getElementById('btn-close-phone').addEventListener('click', () => {
+      document.getElementById('phone-modal').style.display = 'none';
+      sound.sfxCancel();
+    });
+
+    // Keyboard Support
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp') {
+        keys.up = true;
+        if (dialogueSystem.active && dialogueSystem.choices) {
+          dialogueSystem.selectedChoice = (dialogueSystem.selectedChoice - 1 + dialogueSystem.choices.length) % dialogueSystem.choices.length;
+          updateChoiceHighlight();
+        }
+      }
+      if (k === 's' || e.key === 'ArrowDown') {
+        keys.down = true;
+        if (dialogueSystem.active && dialogueSystem.choices) {
+          dialogueSystem.selectedChoice = (dialogueSystem.selectedChoice + 1) % dialogueSystem.choices.length;
+          updateChoiceHighlight();
+        }
+      }
+      if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
+      if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
+      if (k === 'shift' || k === 'x') { keys.sprint = true; handleActionB(); }
+      if (k === 'z' || e.key === 'Enter' || e.key === ' ') handleActionA();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp') keys.up = false;
+      if (k === 's' || e.key === 'ArrowDown') keys.down = false;
+      if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
+      if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
+      if (k === 'shift' || k === 'x') keys.sprint = false;
+    });
+
+    // UI Screen Buttons
+    document.getElementById('btn-start-game').addEventListener('click', () => {
+      sound.init();
+      sound.sfxConfirm();
+      document.getElementById('title-screen').style.display = 'none';
+      hudEl.style.display = 'flex';
+      gameState.started = true;
+      gameState.paused = false;
+      startChapter(1);
+      buildMap('ARIF_ROOM');
+    });
+
+    document.getElementById('btn-how-to').addEventListener('click', () => {
+      sound.sfxBlip();
+      showToast('Dekati objek bercahaya lalu tekan A. Jaga Mental Darkness di bawah 100%!', 4000);
+    });
+
+    document.getElementById('btn-chap-continue').addEventListener('click', () => {
+      sound.sfxConfirm();
+      document.getElementById('chapter-overlay').style.display = 'none';
+      if (gameState.chapter === 1) {
+        startDialogue([
+          {
+            speaker: 'ARIF',
+            text: 'Jam 11 malam. Pekerjaan freelance menumpuk, tabungan menipis, dan bisnis rintisanku masih belum dilirik investor.'
+          },
+          {
+            speaker: 'ARIF',
+            text: 'Arum terus mengirim pesan karena khawatir. Aku tidak suka dikhawatirkan... Lebih baik kuselesaikan semuanya sendiri.'
+          }
+        ]);
+      } else if (gameState.chapter === 2) {
+        startDialogue([
+          {
+            speaker: 'ARUM',
+            text: 'Aku kenal sifat Arif. Semakin tertekan, semakin dia berpura-pura kuat dan menjauhiku. Aku harus membantunya dari belakang.'
+          }
+        ]);
+      } else if (gameState.chapter === 3 && gameState.dimension === 'VOID') {
+        startDialogue([
+          {
+            speaker: 'ARIF',
+            creepy: true,
+            text: 'Di mana ini...? Dinding kosanku menghilang... Hanya ada bayangan dingin dan suara kepalaku sendiri.'
+          }
+        ]);
+      }
+    });
+
+    document.getElementById('btn-restart-game').addEventListener('click', () => {
+      sound.sfxConfirm();
+      Object.assign(gameState, {
+        started: true,
+        paused: false,
+        chapter: 1,
+        activeChar: 'ARIF',
+        dimension: 'REALITY',
+        darkness: 25,
+        business: 15,
+        bond: 60,
+        money: 250000,
+        stepProgress: 0,
+        arumSolvedIssue: false,
+        arifOpenedUp: false
+      });
+      document.getElementById('ending-overlay').style.display = 'none';
+      startChapter(1);
+      buildMap('ARIF_ROOM');
+    });
+
+    /**
+     * =========================================================================
+     * 10. COLLISION & MAIN ANIMATION LOOP
+     * =========================================================================
+     */
+    function checkCollision(nx, nz) {
+      for (const c of colliders) {
+        if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function getNearestInteractable() {
+      let best = null;
+      let bestDist = Infinity;
+      for (const item of interactables) {
+        const dx = playerGroup.position.x - item.x;
+        const dz = playerGroup.position.z - item.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist <= item.radius && dist < bestDist) {
+          best = item;
+          bestDist = dist;
+        }
+      }
+      return best;
+    }
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Rotate floating marker crystals
+      for (let i = 0; i < floatingOrbs.length; i++) {
+        floatingOrbs[i].rotation.y = elapsed * 2.4;
+        floatingOrbs[i].position.y = 1.85 + Math.sin(elapsed * 3.5 + i) * 0.12;
+      }
+
+      const phoneOpen = document.getElementById('phone-modal').style.display === 'flex';
+      const chapOpen = document.getElementById('chapter-overlay').style.display === 'flex';
+
+      if (gameState.started && !gameState.paused && !dialogueSystem.active && !phoneOpen && !chapOpen) {
+        let vx = 0;
+        let vz = 0;
+        if (keys.up) vz -= 1;
+        if (keys.down) vz += 1;
+        if (keys.left) vx -= 1;
+        if (keys.right) vx += 1;
+
+        if (vx !== 0 || vz !== 0) {
+          const len = Math.hypot(vx, vz);
+          vx /= len;
+          vz /= len;
+
+          const speed = (keys.sprint ? 5.6 : 3.6) * (gameState.darkness >= 75 ? 0.75 : 1.0);
+          const nextX = playerGroup.position.x + vx * speed * dt;
+          const nextZ = playerGroup.position.z + vz * speed * dt;
+
+          if (!checkCollision(nextX, playerGroup.position.z)) playerGroup.position.x = nextX;
+          if (!checkCollision(playerGroup.position.x, nextZ)) playerGroup.position.z = nextZ;
+
+          // Smooth character facing & walking bob
+          playerGroup.rotation.y = Math.atan2(vx, vz);
+          playerGroup.position.y = Math.abs(Math.sin(elapsed * 12)) * 0.1;
+        } else {
+          playerGroup.position.y = 0;
+        }
+
+        // Camera follow with subtle psychological sway when Darkness is high
+        const swayX = gameState.darkness >= 65 ? Math.sin(elapsed * 2.5) * 0.15 : 0;
+        camera.position.x += (playerGroup.position.x + swayX - camera.position.x) * 0.12;
+        camera.position.z += (playerGroup.position.z + 7.5 - camera.position.z) * 0.12;
+        camera.lookAt(playerGroup.position.x, 0.8, playerGroup.position.z - 0.5);
+
+        pointLight.position.set(playerGroup.position.x, 3.2, playerGroup.position.z);
+
+        // Interact prompt check
+        const near = getNearestInteractable();
+        if (near) {
+          promptEl.textContent = near.label;
+          promptEl.style.display = 'block';
+        } else {
+          promptEl.style.display = 'none';
+        }
+      } else {
+        promptEl.style.display = 'none';
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      resizeThree();
+      buildMap('ARIF_ROOM');
+      animate();
+    };
+  </script>
+</body>
+</html>
