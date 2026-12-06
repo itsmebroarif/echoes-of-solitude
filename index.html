@@ -9,7 +9,7 @@
   <title>ECHOES OF SOLITUDE — Arif & Arum</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
@@ -513,6 +513,49 @@
       box-shadow: 0 4px 0 #191d24;
     }
 
+    /* OMORI-Inspired Stop-Motion Handwritten Paper Cutscene */
+    #cutscene-stage {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      background: #14110f;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #paper-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    .cutscene-controls-bar {
+      position: absolute;
+      bottom: 8px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 37;
+    }
+
+    .paper-hint-pill {
+      background: rgba(20, 17, 15, 0.85);
+      color: #f4efe6;
+      border: 1.5px solid #2b2623;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      animation: blinkCursor 0.9s infinite;
+    }
+
     /* Phone / Status Modal */
     #phone-modal {
       display: none;
@@ -803,6 +846,15 @@
           <button id="btn-chap-continue" class="pixel-btn">MASUK KE DUNIA</button>
         </div>
 
+        <!-- OMORI-Style Stop-Motion Handwritten Paper Cutscene Stage -->
+        <div id="cutscene-stage">
+          <canvas id="paper-canvas"></canvas>
+          <div class="cutscene-controls-bar">
+            <span id="cutscene-step-indicator" class="paper-hint-pill" style="animation:none;">HALAMAN 1/3</span>
+            <span id="cutscene-action-hint" class="paper-hint-pill">[A] LANJUT ✎</span>
+          </div>
+        </div>
+
         <!-- Phone & Status Modal (START / SELECT) -->
         <div id="phone-modal" class="screen-overlay">
           <div style="width:100%; display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -987,6 +1039,67 @@
             this.playTone(90 + Math.random() * 400, 0.08, 'sawtooth', 0.08, 45);
           }, i * 55);
         }
+      }
+
+      // Web Audio Foley: Pencil scratching on paper
+      sfxPencilScratch() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const duration = 0.065;
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.6));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1800 + Math.random() * 1400, now);
+        filter.Q.setValueAtTime(3.2, now);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.055, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+
+      // Web Audio Foley: Crumpled paper page flip
+      sfxPageFlip() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const duration = 0.24;
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          const env = Math.sin((i / bufferSize) * Math.PI);
+          data[i] = (Math.random() * 2 - 1) * env;
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.setValueAtTime(650, now);
+        filter.frequency.linearRampToValueAtTime(1600, now + duration);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.002, now + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
       }
 
       startBGM(mode = 'reality') {
@@ -1546,17 +1659,396 @@
 
     /**
      * =========================================================================
-     * 8. STORY INTERACTIONS & CHAPTER PROGRESSION
+     * 8. STORY INTERACTIONS, STOP-MOTION PAPER CUTSCENES & CHAPTER PROGRESSION
      * =========================================================================
      */
+    const paperCutscene = {
+      active: false,
+      slides: [],
+      slideIndex: 0,
+      charProgress: 0,
+      frameTick: 0,
+      flipAnim: 0, // >0 triggers stop-motion page tear/turn transition
+      lastFrameTime: 0,
+      fpsInterval: 1000 / 8, // 8 FPS choppy stop-motion cadence
+      onFinish: null,
+      paperVariants: []
+    };
+
+    // Pre-generate 4 crumpled/grainy paper texture frames for authentic 8 FPS stop-motion jitter
+    function initPaperTextures() {
+      paperCutscene.paperVariants = [];
+      for (let v = 0; v < 4; v++) {
+        const off = document.createElement('canvas');
+        off.width = 320;
+        off.height = 280;
+        const octx = off.getContext('2d');
+
+        // Base warm sketchbook paper
+        octx.fillStyle = v % 2 === 0 ? '#f3ede0' : '#efe8d8';
+        octx.fillRect(0, 0, off.width, off.height);
+
+        // Notebook faint ruled lines
+        octx.strokeStyle = 'rgba(120, 145, 175, 0.22)';
+        octx.lineWidth = 1;
+        for (let y = 26; y < off.height; y += 18) {
+          octx.beginPath();
+          octx.moveTo(0, y + ((v % 2) * 0.5));
+          octx.lineTo(off.width, y);
+          octx.stroke();
+        }
+
+        // Red margin line
+        octx.strokeStyle = 'rgba(190, 75, 85, 0.28)';
+        octx.beginPath();
+        octx.moveTo(26, 0);
+        octx.lineTo(26, off.height);
+        octx.stroke();
+
+        // Crumple creases & paper fibers
+        for (let i = 0; i < 45; i++) {
+          const x1 = Math.random() * off.width;
+          const y1 = Math.random() * off.height;
+          const len = 10 + Math.random() * 36;
+          const ang = Math.random() * Math.PI * 2;
+          octx.strokeStyle = i % 2 === 0 ? 'rgba(60, 50, 40, 0.07)' : 'rgba(255, 255, 255, 0.45)';
+          octx.lineWidth = 1;
+          octx.beginPath();
+          octx.moveTo(x1, y1);
+          octx.lineTo(x1 + Math.cos(ang) * len, y1 + Math.sin(ang) * len);
+          octx.stroke();
+        }
+
+        // Subtle charcoal specks
+        octx.fillStyle = 'rgba(35, 30, 28, 0.12)';
+        for (let d = 0; d < 120; d++) {
+          octx.fillRect(Math.random() * off.width, Math.random() * off.height, 1.2, 1.2);
+        }
+
+        paperCutscene.paperVariants.push(off);
+      }
+    }
+    initPaperTextures();
+
+    function jitter(amount = 1.6) {
+      return (Math.random() - 0.5) * amount * 2;
+    }
+
+    function drawHandLine(ctx, x1, y1, x2, y2, j = 1.4) {
+      const mx = (x1 + x2) / 2 + jitter(j);
+      const my = (y1 + y2) / 2 + jitter(j);
+      ctx.beginPath();
+      ctx.moveTo(x1 + jitter(j * 0.6), y1 + jitter(j * 0.6));
+      ctx.quadraticCurveTo(mx, my, x2 + jitter(j * 0.6), y2 + jitter(j * 0.6));
+      ctx.stroke();
+    }
+
+    function drawCrossHatch(ctx, x, y, w, h, step = 6, dark = false) {
+      ctx.save();
+      ctx.strokeStyle = dark ? 'rgba(25, 18, 22, 0.55)' : 'rgba(40, 36, 34, 0.25)';
+      ctx.lineWidth = 1;
+      for (let i = -h; i < w; i += step) {
+        drawHandLine(ctx, x + Math.max(0, i), y + Math.max(0, -i), x + Math.min(w, i + h), y + Math.min(h, w - i), 0.9);
+      }
+      ctx.restore();
+    }
+
+    // Hand-drawn OMORI-style storyboard illustrations per cutscene slide
+    function drawSketchScene(ctx, sketchType, cx, cy, tick) {
+      ctx.save();
+      ctx.strokeStyle = '#1f1b18';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Sketch Frame Border (double hand-inked box)
+      const bw = 180;
+      const bh = 96;
+      const bx = cx - bw / 2;
+      const by = cy - bh / 2;
+      drawHandLine(ctx, bx, by, bx + bw, by, 1.5);
+      drawHandLine(ctx, bx + bw, by, bx + bw, by + bh, 1.5);
+      drawHandLine(ctx, bx + bw, by + bh, bx, by + bh, 1.5);
+      drawHandLine(ctx, bx, by + bh, bx, by, 1.5);
+
+      if (sketchType === 'ARIF_DESK') {
+        // Arif hunched over glowing laptop alone in dark room
+        drawCrossHatch(ctx, bx + 4, by + 4, bw - 8, bh - 8, 9, false);
+        // Desk
+        drawHandLine(ctx, bx + 20, by + 76, bx + 160, by + 76, 1.2);
+        // Laptop
+        drawHandLine(ctx, bx + 95, by + 75, bx + 128, by + 75, 1);
+        drawHandLine(ctx, bx + 122, by + 75, bx + 132, by + 52, 1.2);
+        // Screen glow rays
+        if (tick % 2 === 0) {
+          drawHandLine(ctx, bx + 118, by + 56, bx + 98, by + 48, 1);
+          drawHandLine(ctx, bx + 118, by + 64, bx + 96, by + 64, 1);
+        }
+        // Arif Head & Slouched Shoulders
+        ctx.beginPath();
+        ctx.arc(bx + 68 + jitter(1), by + 44 + jitter(1), 13, 0, Math.PI * 2);
+        ctx.stroke();
+        // Messy hair spikes
+        drawHandLine(ctx, bx + 56, by + 38, bx + 66, by + 27, 1.3);
+        drawHandLine(ctx, bx + 66, by + 27, bx + 78, by + 35, 1.3);
+        // Tired eye & dark circle
+        drawHandLine(ctx, bx + 72, by + 44, bx + 77, by + 44, 0.8);
+        drawHandLine(ctx, bx + 72, by + 47, bx + 76, by + 47, 0.8);
+        // Hoodie torso
+        drawHandLine(ctx, bx + 52, by + 75, bx + 56, by + 57, 1.4);
+        drawHandLine(ctx, bx + 56, by + 57, bx + 84, by + 62, 1.4);
+        drawHandLine(ctx, bx + 84, by + 62, bx + 98, by + 74, 1.4);
+      } else if (sketchType === 'ARIF_MASK') {
+        // Cracked theatrical mask / heart locked in chains
+        ctx.beginPath();
+        ctx.arc(cx + jitter(1.2), cy + jitter(1.2), 28, 0, Math.PI * 2);
+        ctx.stroke();
+        // Smile on outside, crack down middle
+        drawHandLine(ctx, cx - 12, cy - 6, cx - 6, cy - 6, 1);
+        drawHandLine(ctx, cx + 6, cy - 6, cx + 12, cy - 6, 1);
+        ctx.beginPath();
+        ctx.arc(cx, cy + 5, 10, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+        // Jagged crack
+        drawHandLine(ctx, cx + 2, cy - 27, cx - 4, cy - 4, 1.5);
+        drawHandLine(ctx, cx - 4, cy - 4, cx + 5, cy + 12, 1.5);
+        drawHandLine(ctx, cx + 5, cy + 12, cx - 2, cy + 27, 1.5);
+      } else if (sketchType === 'SWITCH_ARUM') {
+        // Arum holding a warm lantern / phone message reaching across page
+        // Arum silhouette on right
+        ctx.beginPath();
+        ctx.arc(bx + 126 + jitter(1), by + 40 + jitter(1), 12, 0, Math.PI * 2);
+        ctx.stroke();
+        // Long hair
+        drawHandLine(ctx, bx + 115, by + 36, bx + 112, by + 68, 1.4);
+        drawHandLine(ctx, bx + 137, by + 36, bx + 141, by + 68, 1.4);
+        // Shoulders
+        drawHandLine(ctx, bx + 110, by + 76, bx + 116, by + 54, 1.3);
+        drawHandLine(ctx, bx + 136, by + 54, bx + 142, by + 76, 1.3);
+        // Glowing paper airplane / message flying left
+        const flyOffset = (tick % 4) * 3;
+        const px = bx + 84 - flyOffset;
+        const py = by + 42 + Math.sin(tick) * 2;
+        ctx.strokeStyle = '#b5174c';
+        drawHandLine(ctx, px, py, px - 24, py + 7, 1.2);
+        drawHandLine(ctx, px, py, px - 18, py + 15, 1.2);
+        drawHandLine(ctx, px - 24, py + 7, px - 18, py + 15, 1.2);
+      } else if (sketchType === 'VOID_ABYSS') {
+        // Creepy OMORI-style staring eye & scribbles
+        drawCrossHatch(ctx, bx + 2, by + 2, bw - 4, bh - 4, 5, true);
+        ctx.fillStyle = '#120b10';
+        ctx.fillRect(bx + 18, by + 14, bw - 36, bh - 28);
+        ctx.strokeStyle = '#f3ede0';
+        ctx.beginPath();
+        ctx.ellipse(cx + jitter(1.8), cy + jitter(1.8), 34, 18, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // Shaking pupil
+        ctx.fillStyle = '#d90429';
+        ctx.beginPath();
+        ctx.arc(cx + jitter(2.5), cy + jitter(2.5), 9, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sketchType === 'SHARED_DAWN') {
+        // Two figures standing side-by-side watching sunrise
+        drawHandLine(ctx, bx + 16, by + 74, bx + 164, by + 74, 1.2);
+        // Sun rising
+        ctx.strokeStyle = '#d97706';
+        ctx.beginPath();
+        ctx.arc(cx, by + 74, 26, Math.PI, 0);
+        ctx.stroke();
+        // Arif & Arum side by side
+        ctx.strokeStyle = '#1f1b18';
+        ctx.beginPath();
+        ctx.arc(cx - 16 + jitter(0.8), by + 46, 8, 0, Math.PI * 2);
+        ctx.stroke();
+        drawHandLine(ctx, cx - 22, by + 74, cx - 19, by + 55, 1.1);
+        drawHandLine(ctx, cx - 10, by + 74, cx - 13, by + 55, 1.1);
+
+        ctx.beginPath();
+        ctx.arc(cx + 16 + jitter(0.8), by + 48, 7.5, 0, Math.PI * 2);
+        ctx.stroke();
+        drawHandLine(ctx, cx + 10, by + 74, cx + 13, by + 56, 1.1);
+        drawHandLine(ctx, cx + 22, by + 74, cx + 19, by + 56, 1.1);
+      }
+
+      ctx.restore();
+    }
+
+    function playHandwrittenCutscene(slides, onFinish) {
+      paperCutscene.active = true;
+      paperCutscene.slides = slides;
+      paperCutscene.slideIndex = 0;
+      paperCutscene.charProgress = 0;
+      paperCutscene.frameTick = 0;
+      paperCutscene.flipAnim = 3;
+      paperCutscene.lastFrameTime = performance.now();
+      paperCutscene.onFinish = onFinish;
+
+      const stage = document.getElementById('cutscene-stage');
+      stage.style.display = 'flex';
+      sound.sfxPageFlip();
+      renderPaperCutsceneFrame();
+    }
+
+    function advancePaperCutscene() {
+      if (!paperCutscene.active) return;
+      const currentSlide = paperCutscene.slides[paperCutscene.slideIndex];
+      if (!currentSlide) return;
+
+      // If still handwriting text, finish current page immediately
+      if (paperCutscene.charProgress < currentSlide.text.length) {
+        paperCutscene.charProgress = currentSlide.text.length;
+        sound.sfxPencilScratch();
+        renderPaperCutsceneFrame();
+        return;
+      }
+
+      // Move to next page or finish cutscene
+      if (paperCutscene.slideIndex + 1 < paperCutscene.slides.length) {
+        paperCutscene.slideIndex++;
+        paperCutscene.charProgress = 0;
+        paperCutscene.flipAnim = 3; // Trigger 3-frame stop-motion page tear/flip
+        sound.sfxPageFlip();
+        renderPaperCutsceneFrame();
+      } else {
+        paperCutscene.active = false;
+        document.getElementById('cutscene-stage').style.display = 'none';
+        sound.sfxPageFlip();
+        const cb = paperCutscene.onFinish;
+        paperCutscene.onFinish = null;
+        if (cb) cb();
+      }
+    }
+
+    function renderPaperCutsceneFrame() {
+      const pCanvas = document.getElementById('paper-canvas');
+      if (!pCanvas) return;
+      const rect = lcdScreen.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      pCanvas.width = Math.floor(rect.width);
+      pCanvas.height = Math.floor(rect.height);
+      const ctx = pCanvas.getContext('2d');
+
+      const slide = paperCutscene.slides[paperCutscene.slideIndex];
+      if (!slide) return;
+
+      const vIdx = paperCutscene.frameTick % paperCutscene.paperVariants.length;
+      const basePaper = paperCutscene.paperVariants[vIdx];
+
+      // Dark desk backdrop beneath crumpled paper
+      ctx.fillStyle = slide.creepy ? '#0a0508' : '#1b1714';
+      ctx.fillRect(0, 0, pCanvas.width, pCanvas.height);
+
+      // Stop-motion paper page-flip / fold transform
+      ctx.save();
+      if (paperCutscene.flipAnim > 0) {
+        const angle = (paperCutscene.flipAnim * 0.08) * (paperCutscene.flipAnim % 2 === 0 ? 1 : -1);
+        const scaleX = 1 - paperCutscene.flipAnim * 0.14;
+        ctx.translate(pCanvas.width / 2, pCanvas.height / 2);
+        ctx.rotate(angle);
+        ctx.scale(scaleX, 0.96);
+        ctx.translate(-pCanvas.width / 2, -pCanvas.height / 2);
+      }
+
+      // Draw crumpled paper sheet with slight stop-motion shift
+      const pad = 8;
+      const jx = jitter(1.2);
+      const jy = jitter(1.2);
+      ctx.drawImage(basePaper, pad + jx, pad + jy, pCanvas.width - pad * 2, pCanvas.height - pad * 2);
+
+      // Dark ink tint if creepy slide
+      if (slide.creepy) {
+        ctx.fillStyle = 'rgba(30, 8, 16, 0.22)';
+        ctx.fillRect(pad + jx, pad + jy, pCanvas.width - pad * 2, pCanvas.height - pad * 2);
+      }
+
+      // Handwritten Chapter / Header Stamp
+      ctx.fillStyle = slide.accent || '#8f1d44';
+      ctx.font = 'bold 17px "Caveat", cursive';
+      ctx.textAlign = 'center';
+      ctx.fillText(slide.header, pCanvas.width / 2 + jitter(0.9), 34 + jitter(0.9));
+
+      // Hand-drawn underline
+      ctx.strokeStyle = slide.accent || '#8f1d44';
+      ctx.lineWidth = 1.6;
+      drawHandLine(ctx, pCanvas.width * 0.22, 39, pCanvas.width * 0.78, 39, 1.3);
+
+      // Central Sketch Illustration
+      drawSketchScene(ctx, slide.sketch, pCanvas.width / 2, 102, paperCutscene.frameTick);
+
+      // Handwritten Body Text (reveals character-by-character like pencil writing)
+      const visibleStr = slide.text.slice(0, paperCutscene.charProgress);
+      ctx.fillStyle = slide.creepy ? '#7a091c' : '#1e1a17';
+      ctx.font = '600 18px "Caveat", cursive';
+      ctx.textAlign = 'left';
+
+      const maxTextW = pCanvas.width - 48;
+      const words = visibleStr.split(' ');
+      let line = '';
+      let lineY = 172;
+      const lineHeight = 20;
+
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + ' ';
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxTextW && n > 0) {
+          ctx.fillText(line, 32 + jitter(0.6), lineY + jitter(0.6));
+          line = words[n] + ' ';
+          lineY += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line, 32 + jitter(0.6), lineY + jitter(0.6));
+
+      // Animated Pencil Tip at the end of writing
+      if (paperCutscene.charProgress < slide.text.length) {
+        const cursorX = Math.min(pCanvas.width - 28, 34 + ctx.measureText(line).width);
+        const cursorY = lineY - 2;
+        ctx.strokeStyle = '#2b2623';
+        ctx.lineWidth = 2;
+        drawHandLine(ctx, cursorX, cursorY, cursorX + 12, cursorY - 16, 1.5);
+      }
+
+      ctx.restore();
+
+      // Update HUD pills on cutscene bar
+      document.getElementById('cutscene-step-indicator').textContent =
+        `HALAMAN ${paperCutscene.slideIndex + 1}/${paperCutscene.slides.length}`;
+      document.getElementById('cutscene-action-hint').textContent =
+        paperCutscene.charProgress < slide.text.length ? '[A] PERCEPAT ✎' : '[A] BALIK HALAMAN ▶';
+    }
+
+    function updatePaperCutscene(now) {
+      if (!paperCutscene.active) return;
+      if (now - paperCutscene.lastFrameTime < paperCutscene.fpsInterval) return;
+
+      paperCutscene.lastFrameTime = now;
+      paperCutscene.frameTick++;
+
+      if (paperCutscene.flipAnim > 0) {
+        paperCutscene.flipAnim--;
+      } else {
+        const slide = paperCutscene.slides[paperCutscene.slideIndex];
+        if (slide && paperCutscene.charProgress < slide.text.length) {
+          paperCutscene.charProgress = Math.min(slide.text.length, paperCutscene.charProgress + 3);
+          if (paperCutscene.frameTick % 2 === 0) {
+            sound.sfxPencilScratch();
+          }
+        }
+      }
+
+      renderPaperCutsceneFrame();
+    }
+
     function startChapter(chapNum) {
       gameState.chapter = chapNum;
       gameState.stepProgress = 0;
 
-      const overlay = document.getElementById('chapter-overlay');
       const numEl = document.getElementById('chap-num');
       const titleEl = document.getElementById('chap-title');
       const descEl = document.getElementById('chap-desc');
+      let cutsceneSlides = [];
 
       if (chapNum === 1) {
         gameState.activeChar = 'ARIF';
@@ -1565,6 +2057,21 @@
         titleEl.textContent = 'TOPENG KEKUATAN';
         descEl.textContent = 'Arif bekerja keras mengejar proyek freelance & merintis bisnisnya. Baginya, orang lain hanya pengisi sunyi—ia tak mau membuat Arum khawatir.';
         gameState.currentQuest = 'Kerjakan proyek di Laptop, cek Ponsel dari Arum, lalu keluar pintu.';
+
+        cutsceneSlides = [
+          {
+            header: 'CATATAN HARIAN — CHAPTER 1',
+            sketch: 'ARIF_DESK',
+            accent: '#2b4c7e',
+            text: 'Pukul 23.15. Layar laptop menyala sendirian di kamar sempit. Arif terus mengejar target freelance dan merintis bisnisnya tanpa henti.'
+          },
+          {
+            header: 'TOPENG DI BALIK SUNYI',
+            sketch: 'ARIF_MASK',
+            accent: '#8f1d44',
+            text: 'Baginya, rasa khawatir dari orang tua maupun Arum hanyalah beban. "Biar kutanggung sendiri... asal aku bebas menentukan jalan."'
+          }
+        ];
       } else if (chapNum === 2) {
         gameState.activeChar = 'ARUM';
         setPlayerAppearance('ARUM');
@@ -1572,19 +2079,98 @@
         titleEl.textContent = 'LANGKAH DI BALIK LAYAR';
         descEl.textContent = 'Kini kamu bermain sebagai Arum. Arif mulai menutup diri. Bantu selesaikan masalah klien bisnis Arif secara diam-diam dan putuskan sikapmu padanya.';
         gameState.currentQuest = 'Bantu proposal Arif, temui Klien, dan putuskan apakah tetap menghubungi Arif.';
+
+        cutsceneSlides = [
+          {
+            header: 'PERGANTIAN SUDUT PANDANG — ARUM',
+            sketch: 'SWITCH_ARUM',
+            accent: '#be185d',
+            text: 'Sementara Arif menutup pintu kamarnya rapat-rapat, Arum menatap layar ponselnya yang sepi dengan penuh kesetiaan.'
+          },
+          {
+            header: 'CHAPTER 2: LANGKAH DI BALIK LAYAR',
+            sketch: 'SWITCH_ARUM',
+            accent: '#8f1d44',
+            text: 'Kini kamu mengendalikan Arum. Bantu selesaikan masalah klien bisnis Arif tanpa melukai harga dirinya.'
+          }
+        ];
       } else if (chapNum === 3) {
         gameState.activeChar = 'ARIF';
         setPlayerAppearance('ARIF');
+        const isDark = gameState.darkness >= 55;
         numEl.textContent = 'CHAPTER 3 — PENENTUAN';
-        titleEl.textContent = gameState.darkness >= 60 ? 'JURANG KESEPIAN' : 'TITIK BALIK';
-        descEl.textContent = gameState.darkness >= 60
+        titleEl.textContent = isDark ? 'JURANG KESEPIAN' : 'TITIK BALIK';
+        descEl.textContent = isDark
           ? 'Tekanan bisnis dan keterasingan menarik kesadaran Arif ke dimensi kelam di dalam pikirannya...'
           : 'Hari penentuan tiba. Semua kerja keras Arif dan ketulusan Arum akan menentukan masa depan mereka.';
         gameState.currentQuest = 'Hadapi cermin diri dan tentukan takdir akhir Arif.';
+
+        cutsceneSlides = isDark ? [
+          {
+            header: 'CHAPTER 3 — DIMENSI KELAM',
+            sketch: 'VOID_ABYSS',
+            accent: '#9d0208',
+            creepy: true,
+            text: 'Kertas catatan ini mulai robek dan menghitam. Tekanan bisnis serta kesepian menarik kesadaran Arif jatuh ke dalam Labirin Sunyi...'
+          },
+          {
+            header: 'BATAS KEWARASAN',
+            sketch: 'VOID_ABYSS',
+            accent: '#9d0208',
+            creepy: true,
+            text: 'Di sini, bayangan Arum dan orang tuanya berdiri membisu. Mampukah Arif bertahan hidup sebelum kegelapan menelannya?'
+          }
+        ] : [
+          {
+            header: 'CHAPTER 3 — KEMBALI KE ARIF',
+            sketch: 'SHARED_DAWN',
+            accent: '#2b6cb0',
+            text: 'Pagi menjelang. Di atas meja kerja Arif, terselip catatan bantuan dan doa yang diam-diam disiapkan oleh Arum.'
+          },
+          {
+            header: 'TITIK BALIK TAKDIR',
+            sketch: 'SHARED_DAWN',
+            accent: '#8f1d44',
+            text: 'Kini giliran Arif melangkah menuju pintu penentuan—apakah ia akan tetap hidup bersama cahaya, atau larut dalam sunyi.'
+          }
+        ];
       }
 
-      overlay.style.display = 'flex';
       updateHUD();
+
+      playHandwrittenCutscene(cutsceneSlides, () => {
+        triggerChapterIntroDialogue();
+      });
+    }
+
+    function triggerChapterIntroDialogue() {
+      if (gameState.chapter === 1) {
+        startDialogue([
+          {
+            speaker: 'ARIF',
+            text: 'Jam 11 malam. Pekerjaan freelance menumpuk, tabungan menipis, dan bisnis rintisanku masih belum dilirik investor.'
+          },
+          {
+            speaker: 'ARIF',
+            text: 'Arum terus mengirim pesan karena khawatir. Aku tidak suka dikhawatirkan... Lebih baik kuselesaikan semuanya sendiri.'
+          }
+        ]);
+      } else if (gameState.chapter === 2) {
+        startDialogue([
+          {
+            speaker: 'ARUM',
+            text: 'Aku kenal sifat Arif. Semakin tertekan, semakin dia berpura-pura kuat dan menjauhiku. Aku harus membantunya dari belakang.'
+          }
+        ]);
+      } else if (gameState.chapter === 3 && gameState.dimension === 'VOID') {
+        startDialogue([
+          {
+            speaker: 'ARIF',
+            creepy: true,
+            text: 'Di mana ini...? Dinding kosanku menghilang... Hanya ada bayangan dingin dan suara kepalaku sendiri.'
+          }
+        ]);
+      }
     }
 
     // --- CHAPTER 1 INTERACTIONS (ARIF) ---
@@ -1899,6 +2485,8 @@
       const storyEl = document.getElementById('ending-story');
       const statsEl = document.getElementById('ending-stats');
 
+      let endingCutscene = [];
+
       if (type === 'DARKNESS_DEATH') {
         sound.startBGM('void');
         sound.sfxGlitch();
@@ -1906,6 +2494,13 @@
         tagEl.style.color = '#ff4d6d';
         titleEl.textContent = 'SUNYI YANG MENELAN';
         storyEl.textContent = 'Menolak setiap uluran tangan dan memendam beban hingga batas terakhir, Arif tenggelam dalam kegelapan pikirannya sendiri. Di kamar yang sunyi itu, perjuangannya berakhir dengan tragis dan menyedihkan—meninggalkan penyesalan mendalam bagi Arum dan orang-orang yang mencintainya.';
+        endingCutscene = [{
+          header: 'HALAMAN TERAKHIR — SUNYI',
+          sketch: 'VOID_ABYSS',
+          accent: '#9d0208',
+          creepy: true,
+          text: 'Tinta di halaman ini berhenti mengalir. Arif memilih menanggung segalanya sendirian hingga napas terakhirnya padam dalam sunyi yang tragis.'
+        }];
       } else if (type === 'TRUE_SHARED_LIGHT') {
         sound.startBGM('reality');
         sound.sfxConfirm();
@@ -1913,22 +2508,42 @@
         tagEl.style.color = '#38d9a9';
         titleEl.textContent = 'CAHAYA YANG DIBAGI';
         storyEl.textContent = 'Arif akhirnya menyadari bahwa mengizinkan Arum peduli bukanlah tanda kelemahan. Berkat kerja keras Arif dan dukungan diam-diam Arum, presentasi bisnis mereka berhasil. Arif tetap hidup, melangkah maju tanpa harus memikul dunia sendirian.';
+        endingCutscene = [{
+          header: 'HALAMAN TERAKHIR — CAHAYA',
+          sketch: 'SHARED_DAWN',
+          accent: '#15803d',
+          text: 'Arif tetap hidup. Untuk pertama kalinya, ia menggenggam tangan Arum dan menyadari bahwa berbagi beban bukanlah kekalahan.'
+        }];
       } else if (type === 'SOLITARY_SUCCESS') {
         sound.startBGM('void');
         tagEl.textContent = 'PARALLEL ENDING — COLD THRONE';
         tagEl.style.color = '#ffd43b';
         titleEl.textContent = 'BEBAS DALAM DINGIN';
         storyEl.textContent = 'Bisnis Arif perlahan berdiri dan ia bertahan hidup, tetapi dinding tinggi yang ia bangun membuat Arum pergi. Arif mendapatkan kebebasan mutlak yang ia yakini—namun setiap malam terasa hampa tanpa siapa pun di sisinya.';
+        endingCutscene = [{
+          header: 'HALAMAN TERAKHIR — TAKHTA DINGIN',
+          sketch: 'ARIF_MASK',
+          accent: '#b45309',
+          text: 'Bisnis Arif berdiri tegak dan ia bertahan hidup, namun kursi di sebelahnya kini kosong. Kebebasan mutlak yang terasa begitu dingin.'
+        }];
       } else {
         sound.startBGM('reality');
         tagEl.textContent = 'NEUTRAL ENDING — SECOND CHANCE';
         tagEl.style.color = '#74c0fc';
         titleEl.textContent = 'FAJAR YANG RAPUH';
         storyEl.textContent = 'Arif selamat melewati masa tergelapnya. Meski bisnisnya belum sepenuhnya stabil, ia mulai belajar membalas pesan Arum dan mengakui bahwa ia manusia biasa yang butuh sandaran.';
+        endingCutscene = [{
+          header: 'HALAMAN TERAKHIR — FAJAR',
+          sketch: 'SWITCH_ARUM',
+          accent: '#1d4ed8',
+          text: 'Meski langkahnya masih tertatih, Arif bertahan hidup dan mulai membuka celah pintu hatinya bagi kepedulian Arum.'
+        }];
       }
 
       statsEl.textContent = `Darkness: ${gameState.darkness}% | Bisnis: ${gameState.business}% | Ikatan Arum: ${gameState.bond}%`;
-      overlay.style.display = 'flex';
+      playHandwrittenCutscene(endingCutscene, () => {
+        overlay.style.display = 'flex';
+      });
     }
 
     // Override Chapter 3 Reality Door / Mirror check
@@ -1998,6 +2613,11 @@
 
     function handleActionA() {
       sound.init();
+      if (paperCutscene.active) {
+        advancePaperCutscene();
+        return;
+      }
+
       const phoneModal = document.getElementById('phone-modal');
       if (phoneModal.style.display === 'flex') return;
 
@@ -2040,7 +2660,7 @@
     });
 
     document.getElementById('btn-start').addEventListener('click', () => {
-      if (!gameState.started || dialogueSystem.active) return;
+      if (!gameState.started || dialogueSystem.active || paperCutscene.active) return;
       sound.sfxPhone();
       const modal = document.getElementById('phone-modal');
       document.getElementById('phone-status-detail').innerHTML =
@@ -2109,33 +2729,12 @@
     document.getElementById('btn-chap-continue').addEventListener('click', () => {
       sound.sfxConfirm();
       document.getElementById('chapter-overlay').style.display = 'none';
-      if (gameState.chapter === 1) {
-        startDialogue([
-          {
-            speaker: 'ARIF',
-            text: 'Jam 11 malam. Pekerjaan freelance menumpuk, tabungan menipis, dan bisnis rintisanku masih belum dilirik investor.'
-          },
-          {
-            speaker: 'ARIF',
-            text: 'Arum terus mengirim pesan karena khawatir. Aku tidak suka dikhawatirkan... Lebih baik kuselesaikan semuanya sendiri.'
-          }
-        ]);
-      } else if (gameState.chapter === 2) {
-        startDialogue([
-          {
-            speaker: 'ARUM',
-            text: 'Aku kenal sifat Arif. Semakin tertekan, semakin dia berpura-pura kuat dan menjauhiku. Aku harus membantunya dari belakang.'
-          }
-        ]);
-      } else if (gameState.chapter === 3 && gameState.dimension === 'VOID') {
-        startDialogue([
-          {
-            speaker: 'ARIF',
-            creepy: true,
-            text: 'Di mana ini...? Dinding kosanku menghilang... Hanya ada bayangan dingin dan suara kepalaku sendiri.'
-          }
-        ]);
-      }
+      triggerChapterIntroDialogue();
+    });
+
+    document.getElementById('cutscene-stage').addEventListener('click', () => {
+      sound.init();
+      advancePaperCutscene();
     });
 
     document.getElementById('btn-restart-game').addEventListener('click', () => {
@@ -2190,8 +2789,10 @@
 
     const clock = new THREE.Clock();
 
-    function animate() {
+    function animate(now) {
       requestAnimationFrame(animate);
+      updatePaperCutscene(now || performance.now());
+
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
@@ -2204,7 +2805,7 @@
       const phoneOpen = document.getElementById('phone-modal').style.display === 'flex';
       const chapOpen = document.getElementById('chapter-overlay').style.display === 'flex';
 
-      if (gameState.started && !gameState.paused && !dialogueSystem.active && !phoneOpen && !chapOpen) {
+      if (gameState.started && !gameState.paused && !dialogueSystem.active && !phoneOpen && !chapOpen && !paperCutscene.active) {
         let vx = 0;
         let vz = 0;
         if (keys.up) vz -= 1;
@@ -2257,7 +2858,7 @@
     window.onload = function () {
       resizeThree();
       buildMap('ARIF_ROOM');
-      animate();
+      animate(performance.now());
     };
   </script>
 </body>
